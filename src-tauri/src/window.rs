@@ -21,7 +21,7 @@ use crate::zoom::Zoom;
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 
 /// Title of the main window until Slack sets the page title.
-const WINDOW_TITLE: &str = "tlack";
+const WINDOW_TITLE: &str = crate::APP_NAME;
 
 /// Initial size of the main window in logical pixels. The window-state plugin restores the size
 /// of later launches.

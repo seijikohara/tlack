@@ -1,6 +1,6 @@
 # Releases and updates
 
-A release builds tlack for macOS (Apple silicon and Intel), Windows, and Linux with `.github/workflows/release.yml`, and publishes the installers and the updater files on GitHub Releases. Installed copies of tlack check `latest.json` of the latest release at startup and from **Check for Updates…**.
+A release builds Tlack for macOS (Apple silicon and Intel), Windows, and Linux with `.github/workflows/release.yml`, and publishes the installers and the updater files on GitHub Releases. Installed copies of Tlack check `latest.json` of the latest release at startup and from **Check for Updates…**.
 
 ## Signing key
 
@@ -13,7 +13,7 @@ The updater accepts only updates signed with the key whose public part is `plugi
   gh secret set TAURI_SIGNING_PRIVATE_KEY --repo seijikohara/tlack < ~/.tauri/tlack.key
   ```
 
-- Keep a backup of the private key. Without it, installed copies cannot receive updates; a new key requires every user to reinstall tlack.
+- Keep a backup of the private key. Without it, installed copies cannot receive updates; a new key requires every user to reinstall Tlack.
 - To use a password-protected key, generate it with `bun tauri signer generate -w ~/.tauri/tlack.key`, update the public key in `tauri.conf.json`, and register the password as the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Releasing a version
@@ -39,7 +39,7 @@ A local build without the private key fails at the updater signing step. Build w
 bun tauri build --debug --bundles app -c '{"bundle":{"createUpdaterArtifacts":false}}'
 ```
 
-The application is at `src-tauri/target/debug/bundle/macos/tlack.app`.
+The application is at `src-tauri/target/debug/bundle/macos/Tlack.app`.
 
 ## Code signing
 

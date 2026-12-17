@@ -1,19 +1,19 @@
 # Architecture
 
-tlack has two parts:
+Tlack has two parts:
 
 - A Rust application (`src-tauri/`) that owns the windows, the menu, notifications, downloads, settings, and updates.
 - A TypeScript initialization script (`src/`) that Rust injects into the Slack page of the main window. `bun build` bundles it into `dist/tlack-inject.js`, and `src-tauri/src/inject.rs` embeds the bundle with `include_str!`.
 
 ## Security model
 
-The main window loads `https://app.slack.com/client`, which is remote content. tlack treats every script on the page as untrusted, including third-party scripts that Slack loads: `window.__TAURI_INTERNALS__.invoke` is visible to all of them.
+The main window loads `https://app.slack.com/client`, which is remote content. Tlack treats every script on the page as untrusted, including third-party scripts that Slack loads: `window.__TAURI_INTERNALS__.invoke` is visible to all of them.
 
 The capability `src-tauri/capabilities/slack-remote.json` is the only grant of IPC access:
 
 | Setting                                      | Value                       | Reason                                                                                                                         |
 | -------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `local`                                      | `false`                     | tlack serves no local pages.                                                                                                   |
+| `local`                                      | `false`                     | Tlack serves no local pages.                                                                                                   |
 | `windows`                                    | `["main"]`                  | Pop-up windows get no IPC.                                                                                                     |
 | `remote.urls`                                | `["https://app.slack.com"]` | Sign-in pages, identity providers, and other origins get no IPC.                                                               |
 | `allow-notify`                               | granted                     | The page's notifications must reach Rust.                                                                                      |
@@ -104,10 +104,10 @@ WebDriver does not support macOS, so a person verifies these items on macOS befo
 4. A direct message from another account shows a native notification; clicking it opens the conversation.
 5. The Dock icon shows the unread count and clears it after reading.
 6. A link in a message opens in the default browser.
-7. **Add a workspace** in the workspace menu opens the Slack sign-in page in the tlack window, not in the browser. After signing in, the workspace menu lists both workspaces.
+7. **Add a workspace** in the workspace menu opens the Slack sign-in page in the Tlack window, not in the browser. After signing in, the workspace menu lists both workspaces.
 8. Downloading a file saves it to the download folder and shows a notification that reveals it.
 9. Command-=, Command-minus, and Command-0 change the zoom, and the zoom persists after a restart.
 10. Command-R reloads; Command-[ and Command-] navigate the history.
-11. Command-W hides the window; clicking the Dock icon shows it again. Launching tlack again shows the existing window.
+11. Command-W hides the window; clicking the Dock icon shows it again. Launching Tlack again shows the existing window.
 12. Dropping a file on a conversation uploads it.
-13. **tlack > Check for Updates…** reports the latest version.
+13. **Tlack > Check for Updates…** reports the latest version.

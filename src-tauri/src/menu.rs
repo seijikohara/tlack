@@ -109,7 +109,7 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     #[cfg(target_os = "macos")]
     let submenu = Submenu::with_items(
         app,
-        "tlack",
+        crate::APP_NAME,
         true,
         &[
             &PredefinedMenuItem::about(app, None, None)?,
@@ -225,7 +225,12 @@ fn help_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         app,
         "Help",
         true,
-        &[&item(app, id::PROJECT_PAGE, "tlack on GitHub", None)?],
+        &[&item(
+            app,
+            id::PROJECT_PAGE,
+            &format!("{} on GitHub", crate::APP_NAME),
+            None,
+        )?],
     )
 }
 

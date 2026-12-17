@@ -1,10 +1,11 @@
 # tlack
 
-tlack is a Slack desktop client built with Tauri 2. The main window loads the Slack web client from `https://app.slack.com/client`. An initialization script integrates the page with the desktop: native notifications, and on macOS a title bar that merges with the Slack top bar.
+Tlack is a Slack desktop client built with Tauri 2. The main window loads the Slack web client from `https://app.slack.com/client`. An initialization script integrates the page with the desktop: native notifications, and on macOS a title bar that merges with the Slack top bar.
 
 ## Language
 
 - Write every text in this repository in English technical writing: code, comments, documentation, commit messages, and pull requests.
+- Write the application name that users see as `Tlack` (`APP_NAME` in `lib.rs`, `productName` in `tauri.conf.json`). Identifiers keep the lowercase `tlack`: the bundle identifier, crates, packages, the repository, file paths, and globals of the injected script.
 
 ## Commands
 

@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag such as v0.2.0 builds tlack for every platform and creates a draft release with
+# Pushing a tag such as v0.2.0 builds Tlack for every platform and creates a draft release with
 # the installers, the signed updater artifacts, and latest.json. Publishing the draft makes the
 # update available to installed applications. See docs/release.md.
 on:
@@ -89,8 +89,8 @@ jobs:
           tauriScript: bun tauri
           args: ${{ matrix.args }}
           tagName: ${{ github.ref_name }}
-          releaseName: tlack ${{ github.ref_name }}
-          releaseBody: See the assets below to install tlack. Installed copies update themselves.
+          releaseName: Tlack ${{ github.ref_name }}
+          releaseBody: See the assets below to install Tlack. Installed copies update themselves.
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true

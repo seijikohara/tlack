@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "tlack",
+  "productName": "Tlack",
   "identifier": "io.github.seijikohara.tlack",
   "build": {
     "frontendDist": "https://app.slack.com/client",
@@ -19,7 +19,7 @@
     "createUpdaterArtifacts": true,
     "category": "Productivity",
     "shortDescription": "A desktop client for Slack",
-    "longDescription": "tlack loads the Slack web client in the system webview and integrates it with the desktop.",
+    "longDescription": "Tlack loads the Slack web client in the system webview and integrates it with the desktop.",
     "copyright": "Copyright (c) 2026 Seiji Kohara",
     "icon": [
       "icons/32x32.png",

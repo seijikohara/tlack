@@ -1,4 +1,4 @@
-//! tlack: a Slack desktop client built with Tauri.
+//! Tlack: a Slack desktop client built with Tauri.
 //!
 //! The main window loads the Slack web client from `https://app.slack.com`. An initialization
 //! script (built from `src/` in the repository root) integrates the page with the desktop:
@@ -31,6 +31,10 @@ use tauri_plugin_window_state::StateFlags;
 use crate::download::Downloads;
 use crate::notification::{Notifier, PluginSink};
 use crate::settings::{SETTINGS_FILE_NAME, SettingsStore};
+
+/// Name of the application that users see. Keep it equal to `productName` in `tauri.conf.json`,
+/// which names the bundle and the macOS application menu. Identifiers keep the lowercase `tlack`.
+pub(crate) const APP_NAME: &str = "Tlack";
 
 /// Window properties that persist across launches. Visibility is not restored: the main window
 /// always opens visible.
@@ -119,6 +123,6 @@ pub fn run() {
         .setup(|app| Ok(setup(app.handle())?));
     register_commands(builder)
         .build(tauri::generate_context!())
-        .expect("failed to start tlack")
+        .expect("failed to start Tlack")
         .run(|app, event| handle_run_event(app, &event));
 }

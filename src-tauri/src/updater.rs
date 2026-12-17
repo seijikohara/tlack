@@ -8,6 +8,7 @@ use tauri::{AppHandle, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::APP_NAME;
 use crate::error::Result;
 
 /// Title of the update dialogs.
@@ -31,13 +32,13 @@ enum Trigger {
 /// Returns the message that offers `update`.
 fn offer_message(current_version: &str, new_version: &str) -> String {
     format!(
-        "tlack {new_version} is available. You have {current_version}.\n\nInstall the update and restart tlack?"
+        "{APP_NAME} {new_version} is available. You have {current_version}.\n\nInstall the update and restart {APP_NAME}?"
     )
 }
 
 /// Returns the message that reports that no update is available.
 fn up_to_date_message(current_version: &str) -> String {
-    format!("tlack {current_version} is the latest version.")
+    format!("{APP_NAME} {current_version} is the latest version.")
 }
 
 /// Checks for an update at startup. Release builds only: debug builds are not published.
@@ -100,7 +101,7 @@ fn offer<R: Runtime>(app: &AppHandle<R>, update: Update) {
 }
 
 async fn install<R: Runtime>(app: AppHandle<R>, update: Update) {
-    log::info!("installing tlack {}", update.version);
+    log::info!("installing {APP_NAME} {}", update.version);
     match update.download_and_install(|_, _| {}, || {}).await {
         Ok(()) => app.restart(),
         Err(error) => {
@@ -129,7 +130,7 @@ mod tests {
     #[test]
     fn offer_message_names_both_versions() {
         let message = offer_message("0.1.0", "0.2.0");
-        assert!(message.contains("tlack 0.2.0 is available"));
+        assert!(message.contains("Tlack 0.2.0 is available"));
         assert!(message.contains("You have 0.1.0"));
     }
 
@@ -137,7 +138,7 @@ mod tests {
     fn up_to_date_message_names_the_version() {
         assert_eq!(
             up_to_date_message("0.1.0"),
-            "tlack 0.1.0 is the latest version."
+            "Tlack 0.1.0 is the latest version."
         );
     }
 }
