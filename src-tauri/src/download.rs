@@ -105,9 +105,10 @@ mod tests {
 
     #[test]
     fn destinations_must_be_absolute_file_paths() {
-        assert!(is_acceptable_destination(Path::new(
-            "/Users/a/Downloads/report.pdf"
-        )));
+        // The temporary directory is absolute on every platform; "/Users/..." is not on Windows.
+        let absolute_file = std::env::temp_dir().join("report.pdf");
+
+        assert!(is_acceptable_destination(&absolute_file));
         assert!(!is_acceptable_destination(Path::new("report.pdf")));
         assert!(!is_acceptable_destination(Path::new("/")));
     }
