@@ -1,0 +1,13 @@
+# Bun configuration: https://bun.com/docs/runtime/bunfig
+
+[install]
+exact = true
+
+[fmt]
+printWidth = 100
+
+[test]
+# Registers happy-dom globals (window, document) before the tests run.
+preload = ["./src/test-setup.ts"]
+coverageSkipTestFiles = true
+coverageThreshold = { lines = 0.9, functions = 0.9 }
