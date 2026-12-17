@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Operating system and editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code local state
+.claude/worktrees/
+.claude/settings.local.json
