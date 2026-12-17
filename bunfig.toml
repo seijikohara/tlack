@@ -9,5 +9,7 @@ printWidth = 100
 [test]
 # Registers happy-dom globals (window, document) before the tests run.
 preload = ["./src/test-setup.ts"]
+# Every `bun test` run measures coverage, so the threshold fails a local run as it fails CI.
+coverage = true
 coverageSkipTestFiles = true
 coverageThreshold = { lines = 0.9, functions = 0.9 }
