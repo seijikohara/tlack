@@ -1,0 +1,69 @@
+[package]
+name = "tlack"
+version = "0.1.0"
+description = "A desktop client for Slack built with Tauri"
+authors = ["seijikohara"]
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/seijikohara/tlack"
+publish = false
+
+[lib]
+# The `_lib` suffix keeps the library name distinct from the binary name (rust-lang/cargo#8519).
+# Only `rlib` is built because mobile targets are out of scope.
+name = "tlack_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+log = "0.4.35"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-log = "2.10.2"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-window-state = "2.5.1"
+thiserror = "2.0.21"
+url = "2.5.9"
+
+[dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
+tempfile = "3.27.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+# Conflicts with the rustc lint `unreachable_pub`, which this crate follows: items of private
+# modules are `pub(crate)`.
+redundant_pub_crate = "allow"
+# Selected restriction lints. `#[allow]` is not used; `#[expect(..., reason = "...")]` is.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+expect_used = "warn"
+panic = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+todo = "warn"
+unwrap_used = "warn"
