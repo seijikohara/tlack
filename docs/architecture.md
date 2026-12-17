@@ -1,0 +1,111 @@
+# Architecture
+
+tlack has two parts:
+
+- A Rust application (`src-tauri/`) that owns the windows, the menu, notifications, downloads, settings, and updates.
+- A TypeScript initialization script (`src/`) that Rust injects into the Slack page of the main window. `bun build` bundles it into `dist/tlack-inject.js`, and `src-tauri/src/inject.rs` embeds the bundle with `include_str!`.
+
+## Security model
+
+The main window loads `https://app.slack.com/client`, which is remote content. tlack treats every script on the page as untrusted, including third-party scripts that Slack loads: `window.__TAURI_INTERNALS__.invoke` is visible to all of them.
+
+The capability `src-tauri/capabilities/slack-remote.json` is the only grant of IPC access:
+
+| Setting                                      | Value                       | Reason                                                                                                                         |
+| -------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `local`                                      | `false`                     | tlack serves no local pages.                                                                                                   |
+| `windows`                                    | `["main"]`                  | Pop-up windows get no IPC.                                                                                                     |
+| `remote.urls`                                | `["https://app.slack.com"]` | Sign-in pages, identity providers, and other origins get no IPC.                                                               |
+| `allow-notify`                               | granted                     | The page's notifications must reach Rust.                                                                                      |
+| `core:window:allow-start-dragging`           | granted                     | Tauri's `drag.js` starts a window drag from the top bar.                                                                       |
+| `core:window:allow-internal-toggle-maximize` | granted                     | `drag.js` zooms the window on a double-click.                                                                                  |
+| `notification:allow-is-permission-granted`   | granted                     | The notification plugin's own script queries the permission on every page load; without the grant the query fails in the page. |
+
+Everything else runs in Rust without IPC:
+
+- The badge and the window title come from `on_document_title_changed`.
+- Zoom, reload, and history navigation come from the menu.
+- The updater checks, downloads, and installs in Rust.
+- Links and pop-ups go through `on_navigation` and `on_new_window`.
+
+`src-tauri/src/ipc_acl_tests.rs` tests the capability against the real configuration on the mock runtime.
+
+## Modules
+
+### Rust (`src-tauri/src/`)
+
+| Module                   | Responsibility                                                                |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `lib.rs`                 | Plugin registration (single-instance first), commands, setup, and run events  |
+| `window.rs`              | Main window, pop-up windows, title bar style switching, hide on close (macOS) |
+| `navigation.rs`          | Navigation and new window policies (pure functions)                           |
+| `slack.rs`               | Slack URLs and hosts                                                          |
+| `inject.rs`              | Initialization script: configuration prelude and the bundle                   |
+| `notification.rs`        | `notify` command, validation, native notifications, click routing             |
+| `download.rs`            | Download destinations and the finished notification                           |
+| `title.rs`               | Unread state from the page title, badge updates                               |
+| `permissions.rs`         | Media permission policy for Slack pages                                       |
+| `menu.rs`                | Application menu and its actions                                              |
+| `zoom.rs`, `settings.rs` | Zoom range and steps, settings persisted in `settings.json`                   |
+| `user_agent.rs`          | Safari user agent for WebKit                                                  |
+| `updater.rs`             | Update checks and installation                                                |
+| `error.rs`               | Error type, serialized as a message for commands                              |
+
+### TypeScript (`src/`)
+
+| Module            | Responsibility                                                   |
+| ----------------- | ---------------------------------------------------------------- |
+| `index.ts`        | Entry point; installs the features on the Slack client host only |
+| `config.ts`       | Reads the configuration that Rust defines before the bundle      |
+| `slack-dom.ts`    | Slack DOM selectors and URL checks                               |
+| `notification.ts` | `Notification` replacement and click dispatch                    |
+| `title-bar.ts`    | Drag region on the Slack top bar and the traffic light inset     |
+| `ipc.ts`          | `notify` command wrapper                                         |
+
+## Title bar (macOS)
+
+The main window is created with `TitleBarStyle::Overlay`, a hidden title, and the traffic lights at (12, 13): centered vertically in Slack's 40-pixel top bar. The position can only be set when the window is built.
+
+- `title-bar.ts` finds the top bar (`[data-qa="top-nav"]`, `.p-ia4_top_nav`, or a toolbar along the top edge of the viewport) and sets `data-tauri-drag-region="deep"`. Tauri's built-in `drag.js` then starts a window drag from any non-interactive element in the top bar and zooms the window on a double-click. A `MutationObserver` marks the top bar again when Slack re-renders it.
+- A style sheet sets Slack's native UI spacer (`.p-ia4_top_nav__native_ui_spacer`) to 76 pixels, the width of the traffic lights with their inset, so the traffic lights never cover Slack controls.
+- `on_page_load` switches the window to `TitleBarStyle::Visible` on pages other than the Slack client, such as sign-in and single sign-on pages, which have no top bar to drag by.
+
+Windows and Linux use the standard title bar.
+
+## Notifications
+
+1. Slack creates a `Notification`. The replacement in `notification.ts` assigns a page identifier and calls `notify`.
+2. Rust validates the request (control characters removed, length limits), assigns a native identifier, remembers the page identifier as the click target, and shows the notification through the notification plugin. The notification is silent: Slack plays its own sound in the page.
+3. A click arrives through the plugin's `on_action` handler with the native identifier. Rust shows the main window and evaluates `window.__tlackNotificationClick(pageId)`, which fires the `click` event that Slack listens to.
+
+Native identifiers are independent of page identifiers. A new page load forgets the click targets of the previous page, so a click on an old notification only shows the window.
+
+WKWebView has no web Notification API, so the replacement is necessary on macOS. It also replaces `ServiceWorkerRegistration.prototype.showNotification` and the `notifications` permission query.
+
+## Slack-specific details
+
+| Detail               | Value                                                                        | Where           |
+| -------------------- | ---------------------------------------------------------------------------- | --------------- |
+| User agent           | Safari 26 on macOS and Linux; Slack rejects the default WKWebView user agent | `user_agent.rs` |
+| Top bar              | `[data-qa="top-nav"]`, `.p-ia4_top_nav`, 40 pixels high                      | `slack-dom.ts`  |
+| Traffic light spacer | `.p-ia4_top_nav__native_ui_spacer`                                           | `slack-dom.ts`  |
+| Unread count         | `N new items` segment of the title; legacy `(N)` and `*` prefixes            | `title.rs`      |
+| File drops           | The native drag-and-drop handler is disabled so that drops reach Slack       | `window.rs`     |
+| Pop-ups              | `window.open` with a size opens an in-app window that keeps `window.opener`  | `navigation.rs` |
+
+## Manual verification
+
+WebDriver does not support macOS, so a person verifies these items on macOS before every release:
+
+1. Without a signed-in session, the Slack sign-in page shows with the standard title bar.
+2. After signing in, the traffic lights sit in the Slack top bar without covering Slack controls.
+3. Dragging the empty area of the top bar moves the window; double-clicking it zooms the window. Buttons and the search field in the top bar still work.
+4. A direct message from another account shows a native notification; clicking it opens the conversation.
+5. The Dock icon shows the unread count and clears it after reading.
+6. A link in a message opens in the default browser.
+7. Downloading a file saves it to the download folder and shows a notification that reveals it.
+8. Command-=, Command-minus, and Command-0 change the zoom, and the zoom persists after a restart.
+9. Command-R reloads; Command-[ and Command-] navigate the history.
+10. Command-W hides the window; clicking the Dock icon shows it again. Launching tlack again shows the existing window.
+11. Dropping a file on a conversation uploads it.
+12. **tlack > Check for Updates…** reports the latest version.

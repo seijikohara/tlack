@@ -39,22 +39,22 @@ Slack top bar.
 
 ## Constraints
 
-| Item | Decision |
-| --- | --- |
-| Platforms | macOS first (verified on device). Windows and Linux build and pass tests in CI. |
-| Rust | 1.100.1 pinned in `rust-toolchain.toml`, edition 2024 |
-| Tauri | 2.13.1 (3.0 is alpha) |
-| Plugins | notification 2.8, window-state 2.5, single-instance 2.5, opener 2.7, log 2.10, updater 2.14, dialog 2.9 |
-| JavaScript tooling | Bun built-ins only: `bun fmt`, `bun check`, `bun test`, `bun build`, `bun audit` |
-| Repository language | English technical writing |
+| Item                | Decision                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| Platforms           | macOS first (verified on device). Windows and Linux build and pass tests in CI.                         |
+| Rust                | 1.100.1 pinned in `rust-toolchain.toml`, edition 2024                                                   |
+| Tauri               | 2.13.1 (3.0 is alpha)                                                                                   |
+| Plugins             | notification 2.8, window-state 2.5, single-instance 2.5, opener 2.7, log 2.10, updater 2.14, dialog 2.9 |
+| JavaScript tooling  | Bun built-ins only: `bun fmt`, `bun check`, `bun test`, `bun build`, `bun audit`                        |
+| Repository language | English technical writing                                                                               |
 
 ## Approaches considered
 
-| Approach | Trade-off | Decision |
-| --- | --- | --- |
-| A. One webview that loads Slack, with an injected script that marks the Slack top bar as a drag region | Matches the official application. Depends on the Slack DOM for the drag region only. | Chosen |
-| B. A local title bar webview above a Slack webview (multi-webview) | No Slack DOM dependency, but the title bar is a separate strip, not integrated. Needs the `unstable` feature. | Rejected |
-| C. Native title bar on every page | No integration. | Rejected (kept for Windows and Linux) |
+| Approach                                                                                               | Trade-off                                                                                                     | Decision                              |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| A. One webview that loads Slack, with an injected script that marks the Slack top bar as a drag region | Matches the official application. Depends on the Slack DOM for the drag region only.                          | Chosen                                |
+| B. A local title bar webview above a Slack webview (multi-webview)                                     | No Slack DOM dependency, but the title bar is a separate strip, not integrated. Needs the `unstable` feature. | Rejected                              |
+| C. Native title bar on every page                                                                      | No integration.                                                                                               | Rejected (kept for Windows and Linux) |
 
 ## Security model
 
@@ -98,22 +98,22 @@ Slack origin is callable by any script on that origin.
 
 ### Rust (`src-tauri/src/`)
 
-| Module | Responsibility |
-| --- | --- |
-| `main.rs`, `lib.rs` | `run()`, plugin registration (single-instance first), `configure()` for commands and state (reused by tests) |
-| `slack.rs` | Slack URL and host constants, client URL detection |
-| `navigation.rs` | Pure policy for `on_navigation` and `on_new_window`: open in the app, open in the browser, or deny |
-| `window.rs` | Main window creation, title bar style switching, hide on close (macOS), show on Dock click |
-| `title.rs` | Parse the page title into an unread state and apply it to the Dock badge and the window title |
-| `notification.rs` | `notify` command, input validation, a replaceable notification sink, click handling |
-| `download.rs` | `on_download` handler (macOS cancels downloads without one), completion notifications |
-| `menu.rs` | Application menu (App, Edit, View, History, Window, Help) and its events |
-| `zoom.rs`, `settings.rs` | Zoom range and steps, persistence in `app_config_dir/settings.json` |
-| `user_agent.rs` | Safari-compatible user agent for WKWebView on macOS |
-| `permissions.rs` | `on_permission_request` policy: allow microphone, camera, and display capture on Slack hosts |
-| `inject.rs` | Build the initialization script from the bundled script and a configuration prelude |
-| `updater.rs` | Update checks at startup (release builds) and from the menu, with a confirmation dialog |
-| `error.rs` | `thiserror` error type that serializes for command results |
+| Module                   | Responsibility                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `main.rs`, `lib.rs`      | `run()`, plugin registration (single-instance first), `configure()` for commands and state (reused by tests) |
+| `slack.rs`               | Slack URL and host constants, client URL detection                                                           |
+| `navigation.rs`          | Pure policy for `on_navigation` and `on_new_window`: open in the app, open in the browser, or deny           |
+| `window.rs`              | Main window creation, title bar style switching, hide on close (macOS), show on Dock click                   |
+| `title.rs`               | Parse the page title into an unread state and apply it to the Dock badge and the window title                |
+| `notification.rs`        | `notify` command, input validation, a replaceable notification sink, click handling                          |
+| `download.rs`            | `on_download` handler (macOS cancels downloads without one), completion notifications                        |
+| `menu.rs`                | Application menu (App, Edit, View, History, Window, Help) and its events                                     |
+| `zoom.rs`, `settings.rs` | Zoom range and steps, persistence in `app_config_dir/settings.json`                                          |
+| `user_agent.rs`          | Safari-compatible user agent for WKWebView on macOS                                                          |
+| `permissions.rs`         | `on_permission_request` policy: allow microphone, camera, and display capture on Slack hosts                 |
+| `inject.rs`              | Build the initialization script from the bundled script and a configuration prelude                          |
+| `updater.rs`             | Update checks at startup (release builds) and from the menu, with a confirmation dialog                      |
+| `error.rs`               | `thiserror` error type that serializes for command results                                                   |
 
 Navigation policy:
 
@@ -132,14 +132,14 @@ Notifications:
 
 ### Injected script (`src/`, TypeScript)
 
-| File | Responsibility |
-| --- | --- |
-| `index.ts` | Entry point. Prevents double initialization and enables features on Slack hosts only. |
-| `config.ts` | Reads the configuration prelude written by Rust |
+| File              | Responsibility                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `index.ts`        | Entry point. Prevents double initialization and enables features on Slack hosts only.  |
+| `config.ts`       | Reads the configuration prelude written by Rust                                        |
 | `notification.ts` | `Notification` replacement (`permission` is `granted`, both `requestPermission` forms) |
-| `title-bar.ts` | Finds the top bar and sets the drag region attribute (macOS only) |
-| `slack-dom.ts` | Every Slack DOM selector in one place |
-| `ipc.ts` | Wrapper around `invoke` from `@tauri-apps/api/core` |
+| `title-bar.ts`    | Finds the top bar and sets the drag region attribute (macOS only)                      |
+| `slack-dom.ts`    | Every Slack DOM selector in one place                                                  |
+| `ipc.ts`          | Wrapper around `invoke` from `@tauri-apps/api/core`                                    |
 
 `bun build --target=browser --format=iife --minify` writes `dist/tlack-inject.js`. Rust embeds the
 file with `include_str!`. `build.rs` stops with an instruction to run `bun run build` when the file
@@ -150,24 +150,24 @@ is missing.
 Slack DOM dependencies live in `src/slack-dom.ts` and `src-tauri/src/slack.rs` only. When the DOM
 changes and the top bar cannot be found, only dragging from the top bar stops working.
 
-| Topic | Decision | Evidence |
-| --- | --- | --- |
-| User agent | Slack rejects the default WKWebView user agent ("We are no longer supporting this browser"). A Safari user agent needs `Version/26` or later and a `Safari/` token. tlack sets `... AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15` on macOS and Linux, and keeps the WebView2 default (Edge) on Windows. | Measured with unauthenticated requests to `app.slack.com/client` on 2026-12-17 |
-| Top bar | `[data-qa="top-nav"]` (class `p-ia4_top_nav`), 40 px high. Slack reserves `.p-ia4_top_nav__native_ui_spacer` (76 px in the desktop application) for the traffic lights. tlack sets the spacer width to 76 px and places the traffic lights at x = 12. | Slack's public stylesheet |
-| Unread state | The page title has the form `<view> - <team> - N new items - Slack`. tlack reads `N new item(s)` and a leading `(N)` as a count, and a leading `*`, `•`, or `●` as unread without a count. | Third-party analysis of the Slack client; verified on device |
-| Notifications | WKWebView does not back the web `Notification` API, and wry has no polyfill. The injected script replaces `Notification`, `ServiceWorkerRegistration.prototype.showNotification`, and the `notifications` result of `navigator.permissions.query`. | wry source, Apple Developer Forums |
-| File drop | Tauri's drag-and-drop handler blocks HTML5 drops. tlack disables it so files can be dropped into Slack. | wry source |
-| Pop-up windows | `window.open` calls with a size (OAuth, integrations) need a real window that keeps `window.opener`. `on_new_window` creates an in-app pop-up window (`NewWindowResponse::Create` with `window_features`) when the request has a size, and opens other URLs in the default browser. Pop-up windows get no IPC permissions. | Tauri `on_new_window` documentation, Ferdium |
-| Huddles | Slack supports huddles in Chrome and Firefox only. tlack does not enable them, but keeps microphone and camera access for audio and video clips. | Slack Help Center |
+| Topic          | Decision                                                                                                                                                                                                                                                                                                                         | Evidence                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| User agent     | Slack rejects the default WKWebView user agent ("We are no longer supporting this browser"). A Safari user agent needs `Version/26` or later and a `Safari/` token. tlack sets `... AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15` on macOS and Linux, and keeps the WebView2 default (Edge) on Windows. | Measured with unauthenticated requests to `app.slack.com/client` on 2026-12-17 |
+| Top bar        | `[data-qa="top-nav"]` (class `p-ia4_top_nav`), 40 px high. Slack reserves `.p-ia4_top_nav__native_ui_spacer` (76 px in the desktop application) for the traffic lights. tlack sets the spacer width to 76 px and places the traffic lights at x = 12.                                                                            | Slack's public stylesheet                                                      |
+| Unread state   | The page title has the form `<view> - <team> - N new items - Slack`. tlack reads `N new item(s)` and a leading `(N)` as a count, and a leading `*`, `•`, or `●` as unread without a count.                                                                                                                                       | Third-party analysis of the Slack client; verified on device                   |
+| Notifications  | WKWebView does not back the web `Notification` API, and wry has no polyfill. The injected script replaces `Notification`, `ServiceWorkerRegistration.prototype.showNotification`, and the `notifications` result of `navigator.permissions.query`.                                                                               | wry source, Apple Developer Forums                                             |
+| File drop      | Tauri's drag-and-drop handler blocks HTML5 drops. tlack disables it so files can be dropped into Slack.                                                                                                                                                                                                                          | wry source                                                                     |
+| Pop-up windows | `window.open` calls with a size (OAuth, integrations) need a real window that keeps `window.opener`. `on_new_window` creates an in-app pop-up window (`NewWindowResponse::Create` with `window_features`) when the request has a size, and opens other URLs in the default browser. Pop-up windows get no IPC permissions.       | Tauri `on_new_window` documentation, Ferdium                                   |
+| Huddles        | Slack supports huddles in Chrome and Firefox only. tlack does not enable them, but keeps microphone and camera access for audio and video clips.                                                                                                                                                                                 | Slack Help Center                                                              |
 
 ## Testing
 
-| Layer | Tool | Scope |
-| --- | --- | --- |
-| Rust unit | `cargo test` | Pure functions: navigation policy, title parsing, user agent, validation, zoom, settings |
-| Rust IPC integration | `tauri::test` (`mock_builder`, `get_ipc_response`) | ACL: the Slack origin can call `notify`; other origins cannot |
-| TypeScript unit | `bun test` with `@happy-dom/global-registrator` | Notification shim, top bar detection, configuration |
-| Manual | `bun tauri build --debug` on macOS | Title bar, links, notifications, badge, downloads |
+| Layer                | Tool                                               | Scope                                                                                    |
+| -------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Rust unit            | `cargo test`                                       | Pure functions: navigation policy, title parsing, user agent, validation, zoom, settings |
+| Rust IPC integration | `tauri::test` (`mock_builder`, `get_ipc_response`) | ACL: the Slack origin can call `notify`; other origins cannot                            |
+| TypeScript unit      | `bun test` with `@happy-dom/global-registrator`    | Notification shim, top bar detection, configuration                                      |
+| Manual               | `bun tauri build --debug` on macOS                 | Title bar, links, notifications, badge, downloads                                        |
 
 WebDriver testing is out of scope: `tauri-driver` does not support macOS.
 
