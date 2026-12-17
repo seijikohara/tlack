@@ -84,14 +84,15 @@ WKWebView has no web Notification API, so the replacement is necessary on macOS.
 
 ## Slack-specific details
 
-| Detail               | Value                                                                        | Where           |
-| -------------------- | ---------------------------------------------------------------------------- | --------------- |
-| User agent           | Safari 26 on macOS and Linux; Slack rejects the default WKWebView user agent | `user_agent.rs` |
-| Top bar              | `[data-qa="top-nav"]`, `.p-ia4_top_nav`, 40 pixels high                      | `slack-dom.ts`  |
-| Traffic light spacer | `.p-ia4_top_nav__native_ui_spacer`                                           | `slack-dom.ts`  |
-| Unread count         | `N new items` segment of the title; legacy `(N)` and `*` prefixes            | `title.rs`      |
-| File drops           | The native drag-and-drop handler is disabled so that drops reach Slack       | `window.rs`     |
-| Pop-ups              | `window.open` with a size opens an in-app window that keeps `window.opener`  | `navigation.rs` |
+| Detail               | Value                                                                                                                                                          | Where           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| User agent           | Safari 26 on macOS and Linux; Slack rejects the default WKWebView user agent                                                                                   | `user_agent.rs` |
+| Top bar              | `[data-qa="top-nav"]`, `.p-ia4_top_nav`, 40 pixels high                                                                                                        | `slack-dom.ts`  |
+| Traffic light spacer | `.p-ia4_top_nav__native_ui_spacer`                                                                                                                             | `slack-dom.ts`  |
+| Unread count         | `N new items` segment of the title; legacy `(N)` and `*` prefixes                                                                                              | `title.rs`      |
+| File drops           | The native drag-and-drop handler is disabled so that drops reach Slack                                                                                         | `window.rs`     |
+| Pop-ups              | `window.open` with a size opens an in-app window that keeps `window.opener`                                                                                    | `navigation.rs` |
+| Sign-in pages        | `/ssb`, `/signin`, `/workspace-signin`, `/get-started` on `slack.com` open in the main window when Slack requests a new window, such as for adding a workspace | `slack.rs`      |
 
 ## Manual verification
 
@@ -103,9 +104,10 @@ WebDriver does not support macOS, so a person verifies these items on macOS befo
 4. A direct message from another account shows a native notification; clicking it opens the conversation.
 5. The Dock icon shows the unread count and clears it after reading.
 6. A link in a message opens in the default browser.
-7. Downloading a file saves it to the download folder and shows a notification that reveals it.
-8. Command-=, Command-minus, and Command-0 change the zoom, and the zoom persists after a restart.
-9. Command-R reloads; Command-[ and Command-] navigate the history.
-10. Command-W hides the window; clicking the Dock icon shows it again. Launching tlack again shows the existing window.
-11. Dropping a file on a conversation uploads it.
-12. **tlack > Check for Updates…** reports the latest version.
+7. **Add a workspace** in the workspace menu opens the Slack sign-in page in the tlack window, not in the browser. After signing in, the workspace menu lists both workspaces.
+8. Downloading a file saves it to the download folder and shows a notification that reveals it.
+9. Command-=, Command-minus, and Command-0 change the zoom, and the zoom persists after a restart.
+10. Command-R reloads; Command-[ and Command-] navigate the history.
+11. Command-W hides the window; clicking the Dock icon shows it again. Launching tlack again shows the existing window.
+12. Dropping a file on a conversation uploads it.
+13. **tlack > Check for Updates…** reports the latest version.

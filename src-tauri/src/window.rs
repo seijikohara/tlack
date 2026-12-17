@@ -84,6 +84,10 @@ fn handle_new_window<R: Runtime>(
     features: NewWindowFeatures,
 ) -> NewWindowResponse<R> {
     match navigation::decide_new_window(url, features.size().is_some()) {
+        NewWindowDecision::OpenInMainWindow => {
+            open_in_main_window(app, url);
+            NewWindowResponse::Deny
+        }
         NewWindowDecision::OpenPopup => match create_popup(app, url, features) {
             Ok(window) => NewWindowResponse::Create { window },
             Err(error) => {
@@ -99,6 +103,20 @@ fn handle_new_window<R: Runtime>(
             log::warn!("blocked a new window for a {} URL", url.scheme());
             NewWindowResponse::Deny
         }
+    }
+}
+
+/// Shows the main window and loads `url` in it.
+fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
+    let Some(window) = show_main_window(app) else {
+        log::warn!("failed to find the main window for a {} URL", url.scheme());
+        return;
+    };
+    if let Err(error) = window.navigate(url.clone()) {
+        log::warn!(
+            "failed to load a {} URL in the main window: {error}",
+            url.scheme()
+        );
     }
 }
 

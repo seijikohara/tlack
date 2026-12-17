@@ -5,6 +5,8 @@
 
 use tauri::Url;
 
+use crate::slack;
+
 /// What to do with a navigation of the main window or one of its frames.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NavigationDecision {
@@ -19,6 +21,8 @@ pub(crate) enum NavigationDecision {
 /// What to do with a `window.open` call or a link with `target="_blank"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NewWindowDecision {
+    /// Load the URL in the main window instead of a new window.
+    OpenInMainWindow,
     /// Open the URL in an in-app pop-up window that keeps `window.opener`.
     OpenPopup,
     /// Open the URL with the default application.
@@ -54,13 +58,19 @@ pub(crate) fn decide_navigation(url: &Url) -> NavigationDecision {
 
 /// Decides how to handle a request to open `url` in a new window.
 ///
+/// The Slack client and Slack's sign-in pages load in the main window: Slack opens its sign-in
+/// pages in a new window to add a workspace, and the session must reach the web client of the
+/// main window, which shares no cookies with the default browser.
+///
 /// `has_size` is `true` when the page passed a window size to `window.open`. Slack and its
 /// integrations open sign-in pop-ups that way and expect `window.opener` to keep working, so
 /// these requests get an in-app pop-up window. Plain links open in the default browser.
 pub(crate) fn decide_new_window(url: &Url, has_size: bool) -> NewWindowDecision {
     let scheme = url.scheme();
     let is_web = WEB_SCHEMES.contains(&scheme);
-    if has_size && (is_web || url.as_str() == ABOUT_BLANK) {
+    if slack::is_client_url(url) || slack::is_sign_in_url(url) {
+        NewWindowDecision::OpenInMainWindow
+    } else if has_size && (is_web || url.as_str() == ABOUT_BLANK) {
         NewWindowDecision::OpenPopup
     } else if is_web || EXTERNAL_SCHEMES.contains(&scheme) {
         NewWindowDecision::OpenExternally
@@ -142,5 +152,32 @@ mod tests {
         for (value, expected) in cases {
             assert_eq!(decide_new_window(&url(value), false), expected, "{value}");
         }
+    }
+
+    #[test]
+    fn decide_new_window_opens_slack_sign_in_and_client_pages_in_the_main_window() {
+        let values = [
+            "https://slack.com/ssb/get-started?ssb_vid=1#/find",
+            "https://acme.slack.com/signin",
+            "https://app.slack.com/client/T1",
+        ];
+        for value in values {
+            for has_size in [false, true] {
+                let decision = decide_new_window(&url(value), has_size);
+
+                assert_eq!(
+                    decision,
+                    NewWindowDecision::OpenInMainWindow,
+                    "{value}, has_size: {has_size}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn decide_new_window_opens_other_slack_pages_externally() {
+        let decision = decide_new_window(&url("https://slack.com/help/articles/1"), false);
+
+        assert_eq!(decision, NewWindowDecision::OpenExternally);
     }
 }

@@ -11,7 +11,7 @@ tlack is an independent project. It is not affiliated with, endorsed by, or supp
 - Native notifications for Slack messages. Clicking a notification opens the conversation.
 - The unread count on the Dock icon (macOS) and on Linux launchers that show badges.
 - Downloads to the download folder, with a notification that reveals the file.
-- Links open in the default browser. Sign-in pop-ups from integrations open in a tlack window.
+- Links open in the default browser. Sign-in pop-ups from integrations open in a tlack window, and adding a workspace signs in within tlack.
 - Zoom (Command or Control with `=`, `-`, and `0`) that persists across launches, reload, and history navigation.
 - Window size and position that persist across launches. On macOS, closing the window hides it; click the Dock icon to show it again.
 - Automatic updates from GitHub Releases, verified with a signature.

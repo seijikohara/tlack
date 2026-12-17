@@ -14,17 +14,25 @@ const CLIENT_PATH: &str = "/client";
 /// Registrable domain of Slack. Sign-in pages live on it and on its subdomains.
 const SLACK_DOMAIN: &str = "slack.com";
 
+/// Paths of the Slack pages that sign in to a workspace. Slack opens them in a new window to add
+/// a workspace; they load in the main window so that the session reaches the web client there.
+const SIGN_IN_PATHS: &[&str] = &["/ssb", "/signin", "/workspace-signin", "/get-started"];
+
 const HTTPS: &str = "https";
 
 /// Returns whether `url` shows the Slack web client, the only page with the Slack top bar.
 pub(crate) fn is_client_url(url: &Url) -> bool {
-    let path = url.path();
     url.scheme() == HTTPS
         && url.host_str() == Some(CLIENT_HOST)
-        && (path == CLIENT_PATH
-            || path
-                .strip_prefix(CLIENT_PATH)
-                .is_some_and(|rest| rest.starts_with('/')))
+        && is_under_path(url.path(), CLIENT_PATH)
+}
+
+/// Returns whether `url` is a Slack page that signs in to a workspace.
+pub(crate) fn is_sign_in_url(url: &Url) -> bool {
+    is_slack_url(url)
+        && SIGN_IN_PATHS
+            .iter()
+            .any(|prefix| is_under_path(url.path(), prefix))
 }
 
 /// Returns whether `url` is an HTTPS page on `slack.com` or one of its subdomains.
@@ -36,6 +44,12 @@ pub(crate) fn is_slack_url(url: &Url) -> bool {
                     .strip_suffix(SLACK_DOMAIN)
                     .is_some_and(|prefix| prefix.ends_with('.'))
         })
+}
+
+/// Returns whether `path` is `prefix` or a path below it.
+fn is_under_path(path: &str, prefix: &str) -> bool {
+    path.strip_prefix(prefix)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 #[cfg(test)]
@@ -81,6 +95,26 @@ mod tests {
         ];
         for (value, expected) in cases {
             assert_eq!(is_slack_url(&url(value)), expected, "{value}");
+        }
+    }
+
+    #[test]
+    fn is_sign_in_url_accepts_slack_sign_in_paths_only() {
+        let cases = [
+            ("https://slack.com/ssb/get-started?ssb_vid=1#/find", true),
+            ("https://slack.com/ssb", true),
+            ("https://seijikohara.slack.com/signin", true),
+            ("https://slack.com/workspace-signin", true),
+            ("https://slack.com/get-started#/createnew", true),
+            ("https://slack.com/help/articles/1", false),
+            ("https://slack.com/signinx", false),
+            ("https://slack.com/ssbx", false),
+            ("https://app.slack.com/client", false),
+            ("https://example.com/signin", false),
+            ("http://slack.com/signin", false),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(is_sign_in_url(&url(value)), expected, "{value}");
         }
     }
 }
