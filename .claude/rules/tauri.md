@@ -10,6 +10,7 @@ paths:
 - The main window shows `https://app.slack.com`, which is remote content. Treat every script on it, including third-party scripts that Slack loads, as untrusted.
 - `window.__TAURI_INTERNALS__.invoke` is visible to every script on the page. The `slack-remote` capability is the only thing that limits what the page can do.
 - Pop-up windows (`popup-*`) and other origins get no capability and therefore no IPC.
+- Do not set `build.devUrl`, and do not set `build.frontendDist` to a URL. Tauri treats pages under those URLs as local, so the Slack page would lose the `slack-remote` capability. `cargo test` reads `devUrl` only and cannot show it; `the_configuration_declares_no_remote_frontend` in `src/ipc_acl_tests.rs` checks the configuration.
 
 ## Adding a command
 

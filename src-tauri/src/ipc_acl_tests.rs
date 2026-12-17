@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+use tauri::utils::config::FrontendDist;
 use tauri::webview::InvokeRequest;
 use tauri::{App, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -170,4 +171,21 @@ fn slack_client_may_only_query_the_notification_permission_of_the_plugin() {
 
     assert!(query.is_ok(), "{query:?}");
     assert!(notify.is_err());
+}
+
+/// Bundled builds treat every page under a `build.frontendDist` URL as the application's own
+/// local frontend, so the remote-only `slack-remote` capability would not apply to the Slack
+/// client and Tauri would reject all of its IPC calls. `cargo test` builds with `cfg(dev)`, where
+/// Tauri reads `build.devUrl` instead, so the other tests cannot detect such a configuration.
+#[test]
+fn the_configuration_declares_no_remote_frontend() {
+    let context: tauri::Context<MockRuntime> = tauri::generate_context!(test = true);
+
+    let build = &context.config().build;
+
+    assert!(
+        !matches!(build.frontend_dist, Some(FrontendDist::Url(_))),
+        "build.frontendDist must not be a URL"
+    );
+    assert!(build.dev_url.is_none(), "build.devUrl must not be set");
 }

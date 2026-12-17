@@ -21,6 +21,8 @@ The capability `src-tauri/capabilities/slack-remote.json` is the only grant of I
 | `core:window:allow-internal-toggle-maximize` | granted                     | `drag.js` zooms the window on a double-click.                                                                                  |
 | `notification:allow-is-permission-granted`   | granted                     | The notification plugin's own script queries the permission on every page load; without the grant the query fails in the page. |
 
+`tauri.conf.json` sets neither `build.frontendDist` nor `build.devUrl`. Tauri treats every page under those URLs as the application's own local content, so a Slack URL there would take the Slack page out of the remote capability, and Tauri would reject every IPC call from it. Bundled builds read `build.frontendDist`, while `cargo test` and `bun tauri dev` read only `build.devUrl`, so the IPC tests cannot show the difference; `the_configuration_declares_no_remote_frontend` checks the configuration instead.
+
 Everything else runs in Rust without IPC:
 
 - The badge and the window title come from `on_document_title_changed`.
@@ -97,7 +99,7 @@ WKWebView has no web Notification API, so the replacement is necessary on macOS.
 
 ## Manual verification
 
-WebDriver does not support macOS, so a person verifies these items on macOS before every release:
+WebDriver does not support macOS, so a person verifies these items on macOS before every release. Use a bundled build (`bun tauri build`), not `bun tauri dev`: the two decide differently which pages are local content (see [Security model](#security-model)).
 
 1. Without a signed-in session, the Slack sign-in page shows with the standard title bar.
 2. After signing in, the traffic lights sit in the Slack top bar without covering Slack controls.

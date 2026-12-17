@@ -3,7 +3,6 @@
   "productName": "Tlack",
   "identifier": "io.github.seijikohara.tlack",
   "build": {
-    "frontendDist": "https://app.slack.com/client",
     "beforeDevCommand": {
       "script": "bun run build",
       "wait": true
