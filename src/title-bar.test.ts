@@ -56,6 +56,19 @@ describe("findTopBar", () => {
     expect(found?.id).toBe("top");
   });
 
+  test("measures with getBoundingClientRect when no measurement is given", () => {
+    document.body.innerHTML = '<div role="toolbar" id="top"></div>';
+    const toolbar = document.getElementById("top");
+    if (toolbar === null) {
+      throw new Error("the toolbar is missing");
+    }
+    toolbar.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, ...topBarRect });
+
+    const found = findTopBar(document, VIEWPORT_WIDTH);
+
+    expect(found).toBe(toolbar);
+  });
+
   test("returns null when nothing matches", () => {
     document.body.innerHTML = '<div role="toolbar"></div>';
 
