@@ -26,7 +26,7 @@ mod zoom;
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Manager, RunEvent, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_plugin_window_state::StateFlags;
 
@@ -67,15 +67,13 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> error::Result<()> {
     Ok(())
 }
 
-/// Handles events of the running application.
-fn handle_run_event<R: Runtime>(app: &AppHandle<R>, event: &RunEvent) {
-    // A click on the Dock icon shows the main window after the user closed (hid) it.
-    #[cfg(target_os = "macos")]
-    if let RunEvent::Reopen { .. } = event {
+/// Handles events of the running application: a click on the Dock icon shows the main window
+/// after the user closed (hid) it. Other platforms need no event handling.
+#[cfg(target_os = "macos")]
+fn handle_run_event<R: Runtime>(app: &AppHandle<R>, event: &tauri::RunEvent) {
+    if let tauri::RunEvent::Reopen { .. } = event {
         window::show_main_window(app);
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (app, event);
 }
 
 /// Runs the application.
@@ -123,8 +121,11 @@ pub fn run() {
         .menu(menu::build_menu)
         .on_menu_event(|app, event| menu::handle_menu_event(app, &event))
         .setup(|app| Ok(setup(app.handle())?));
-    register_commands(builder)
+    let app = register_commands(builder)
         .build(tauri::generate_context!())
-        .expect("failed to start Tlack")
-        .run(|app, event| handle_run_event(app, &event));
+        .expect("failed to start Tlack");
+    #[cfg(target_os = "macos")]
+    app.run(|app, event| handle_run_event(app, &event));
+    #[cfg(not(target_os = "macos"))]
+    app.run(|_, _| {});
 }
