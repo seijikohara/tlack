@@ -13,7 +13,8 @@ paths:
 
 ## Lints
 
-- `Cargo.toml` enables `clippy::all`, `clippy::pedantic`, and `clippy::nursery`, and forbids `unsafe_code`. CI runs `cargo clippy --all-targets -- -D warnings`.
+- `Cargo.toml` enables `clippy::all`, `clippy::pedantic`, and `clippy::nursery`, and denies `unsafe_code`. CI runs `cargo clippy --all-targets -- -D warnings`.
+- The only unsafe code is `with_ns_window` in `toolbar.rs`, which turns the `NSWindow` pointer from Tauri into a reference. It carries `#[expect(unsafe_code, reason = "...")]` and a `// SAFETY:` comment. Do not add other unsafe code.
 - Fix the cause of a warning. Do not use `#[allow(...)]`.
 - Use `#[expect(lint, reason = "...")]` only when the lint is wrong for the case, for example `clippy::needless_pass_by_value` on a Tauri command, whose arguments are always owned. Write the reason as a complete sentence.
 - Items of private modules are `pub(crate)` (`unreachable_pub`). `clippy::redundant_pub_crate` is disabled because it contradicts that lint.

@@ -17,6 +17,8 @@ mod permissions;
 mod settings;
 mod slack;
 mod title;
+#[cfg(target_os = "macos")]
+mod toolbar;
 mod updater;
 mod user_agent;
 mod window;

@@ -38,6 +38,7 @@ Everything else runs in Rust without IPC:
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `lib.rs`                 | Plugin registration (single-instance first), commands, setup, and run events  |
 | `window.rs`              | Main window, pop-up windows, title bar style switching, hide on close (macOS) |
+| `toolbar.rs`             | Empty toolbar that centers the traffic lights in the Slack top bar (macOS)    |
 | `navigation.rs`          | Navigation and new window policies (pure functions)                           |
 | `slack.rs`               | Slack URLs and hosts                                                          |
 | `inject.rs`              | Initialization script: configuration prelude and the bundle                   |
@@ -64,11 +65,11 @@ Everything else runs in Rust without IPC:
 
 ## Title bar (macOS)
 
-The main window is created with `TitleBarStyle::Overlay`, a hidden title, and the traffic lights at (12, 13): centered vertically in Slack's 40-pixel top bar. The position can only be set when the window is built.
+The main window is created with `TitleBarStyle::Overlay` and a hidden title. `toolbar.rs` adds an empty `NSToolbar` with the unified compact style: the title bar becomes 40 points high, the height of the Slack top bar, and AppKit places the traffic lights at x = 12 and at its vertical center. The toolbar has no items, so clicks in the title bar reach the Slack page. Tauri's `traffic_light_position` is not used because macOS 26 moves the buttons back to the default position after every resize.
 
 - `title-bar.ts` finds the top bar (`[data-qa="top-nav"]`, `.p-ia4_top_nav`, or a toolbar along the top edge of the viewport) and sets `data-tauri-drag-region="deep"`. Tauri's built-in `drag.js` then starts a window drag from any non-interactive element in the top bar and zooms the window on a double-click. A `MutationObserver` marks the top bar again when Slack re-renders it.
 - A style sheet sets Slack's native UI spacer (`.p-ia4_top_nav__native_ui_spacer`) to 76 pixels, the width of the traffic lights with their inset, so the traffic lights never cover Slack controls.
-- `on_page_load` switches the window to `TitleBarStyle::Visible` on pages other than the Slack client, such as sign-in and single sign-on pages, which have no top bar to drag by.
+- `on_page_load` switches the window to `TitleBarStyle::Visible` and removes the toolbar on pages other than the Slack client, such as sign-in and single sign-on pages, which have no top bar to drag by.
 
 Windows and Linux use the standard title bar.
 

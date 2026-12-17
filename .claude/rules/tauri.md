@@ -31,5 +31,6 @@ Add a command only when Rust cannot do the work on its own. Prefer Rust-side hoo
 
 - Create windows in Rust (`window.rs`). `tauri.conf.json` declares no windows.
 - The application version lives in `src-tauri/Cargo.toml` only.
-- Keep the macOS title bar settings that only the builder can set (`traffic_light_position`, `hidden_title`) in `create_main_window`.
+- Keep the macOS title bar settings that only the builder can set (`title_bar_style`, `hidden_title`) in `create_main_window`.
+- Do not use `traffic_light_position`: macOS 26 moves the buttons back after every resize. The empty toolbar in `toolbar.rs` places them instead.
 - Avoid APIs that Tauri 3 removes or renames when an alternative exists in Tauri 2.

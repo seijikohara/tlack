@@ -33,6 +33,18 @@ tauri-plugin-window-state = "2.5.1"
 thiserror = "2.0.21"
 url = "2.5.9"
 
+# AppKit bindings for the title bar toolbar (`src/toolbar.rs`), at the versions that tao uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSResponder",
+  "NSToolbar",
+  "NSView",
+  "NSWindow",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+
 [dev-dependencies]
 tauri = { version = "2.13.1", features = ["test"] }
 tempfile = "3.27.0"
@@ -45,7 +57,8 @@ panic = "abort"
 strip = true
 
 [lints.rust]
-unsafe_code = "forbid"
+# `deny` rather than `forbid`: `src/toolbar.rs` allows one function with `#[expect]`.
+unsafe_code = "deny"
 missing_docs = "warn"
 missing_debug_implementations = "warn"
 unreachable_pub = "warn"

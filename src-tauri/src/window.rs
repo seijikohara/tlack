@@ -14,6 +14,8 @@ use crate::notification::Notifier;
 use crate::permissions;
 use crate::slack;
 use crate::title;
+#[cfg(target_os = "macos")]
+use crate::toolbar;
 use crate::user_agent::{TargetOs, user_agent_for};
 use crate::zoom::Zoom;
 
@@ -37,14 +39,9 @@ const POPUP_LABEL_PREFIX: &str = "popup-";
 /// itself, so that `window.opener` keeps working.
 const POPUP_INITIAL_URL: &str = "about:blank";
 
-/// Position of the traffic lights in the integrated title bar, in logical pixels from the top-left
-/// corner. The traffic lights are 14 pixels high, so a vertical inset of 13 centers them in the
-/// 40-pixel Slack top bar.
-#[cfg(target_os = "macos")]
-const TRAFFIC_LIGHT_POSITION: (f64, f64) = (12.0, 13.0);
-
 /// Horizontal space that the traffic lights occupy: the 12-pixel inset on both sides of the
-/// 52-pixel button group. Matches the width of Slack's native UI spacer.
+/// 52-pixel button group, as AppKit places them in a title bar with a compact toolbar (see
+/// `toolbar.rs`). Matches the width of Slack's native UI spacer.
 const TRAFFIC_LIGHT_INSET: f64 = 76.0;
 
 /// Counter for unique pop-up window labels.
@@ -169,8 +166,15 @@ fn update_title_bar<R: Runtime>(window: &WebviewWindow<R>, url: &Url) {
     } else {
         TitleBarStyle::Visible
     };
-    if let Err(error) = window.set_title_bar_style(style) {
-        log::warn!("failed to change the title bar style: {error}");
+    let handle = window.clone();
+    let result = window.run_on_main_thread(move || {
+        if let Err(error) = handle.set_title_bar_style(style) {
+            log::warn!("failed to change the title bar style: {error}");
+        }
+        toolbar::set_integrated_toolbar(&handle, overlay);
+    });
+    if let Err(error) = result {
+        log::warn!("failed to schedule a title bar change: {error}");
     }
 }
 
@@ -225,16 +229,15 @@ pub(crate) fn create_main_window<R: Runtime>(
         });
         builder = builder
             .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(
-                TRAFFIC_LIGHT_POSITION.0,
-                TRAFFIC_LIGHT_POSITION.1,
-            ));
+            .hidden_title(true);
     }
     let window = builder.build()?;
     window.set_zoom(zoom.factor())?;
     #[cfg(target_os = "macos")]
-    hide_on_close(&window);
+    {
+        toolbar::set_integrated_toolbar(&window, true);
+        hide_on_close(&window);
+    }
     window.show()?;
     Ok(window)
 }
