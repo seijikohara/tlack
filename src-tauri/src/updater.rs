@@ -3,13 +3,19 @@
 //! The updater plugin downloads `latest.json` from the endpoint in `tauri.conf.json` and verifies
 //! every update with the public key there. Rust drives the update so that the Slack page needs no
 //! updater permission.
+//!
+//! The dialogs are sheets on the main window. Without a parent window, the dialog plugin falls
+//! back to a system alert on macOS, which another process shows and which can stop responding.
 
 use tauri::{AppHandle, Runtime};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind,
+};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::APP_NAME;
 use crate::error::Result;
+use crate::window;
 
 /// Title of the update dialogs.
 const DIALOG_TITLE: &str = "Software Update";
@@ -85,9 +91,7 @@ async fn check<R: Runtime>(app: &AppHandle<R>, trigger: Trigger) -> Result<()> {
 /// Asks the user to install `update`, then installs it and restarts.
 fn offer<R: Runtime>(app: &AppHandle<R>, update: Update) {
     let handle = app.clone();
-    app.dialog()
-        .message(offer_message(&update.current_version, &update.version))
-        .title(DIALOG_TITLE)
+    message_dialog(app, offer_message(&update.current_version, &update.version))
         .kind(MessageDialogKind::Info)
         .buttons(MessageDialogButtons::OkCancelCustom(
             INSTALL_BUTTON.to_owned(),
@@ -116,11 +120,20 @@ async fn install<R: Runtime>(app: AppHandle<R>, update: Update) {
 }
 
 fn show_message<R: Runtime>(app: &AppHandle<R>, message: &str, kind: MessageDialogKind) {
-    app.dialog()
-        .message(message)
-        .title(DIALOG_TITLE)
-        .kind(kind)
-        .show(|_| {});
+    message_dialog(app, message).kind(kind).show(|_| {});
+}
+
+/// Returns an update dialog that shows `message` as a sheet on the main window. Shows the main
+/// window first, because the user may have closed (hidden) it before the check finished.
+fn message_dialog<R: Runtime>(
+    app: &AppHandle<R>,
+    message: impl Into<String>,
+) -> MessageDialogBuilder<R> {
+    let dialog = app.dialog().message(message).title(DIALOG_TITLE);
+    match window::show_main_window(app) {
+        Some(main_window) => dialog.parent(&main_window),
+        None => dialog,
+    }
 }
 
 #[cfg(test)]

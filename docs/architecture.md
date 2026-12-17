@@ -49,7 +49,7 @@ Everything else runs in Rust without IPC:
 | `menu.rs`                | Application menu and its actions                                              |
 | `zoom.rs`, `settings.rs` | Zoom range and steps, settings persisted in `settings.json`                   |
 | `user_agent.rs`          | Safari user agent for WebKit                                                  |
-| `updater.rs`             | Update checks and installation                                                |
+| `updater.rs`             | Update checks and installation; the dialogs are sheets on the main window     |
 | `error.rs`               | Error type, serialized as a message for commands                              |
 
 ### TypeScript (`src/`)
@@ -111,4 +111,4 @@ WebDriver does not support macOS, so a person verifies these items on macOS befo
 10. Command-R reloads; Command-[ and Command-] navigate the history.
 11. Command-W hides the window; clicking the Dock icon shows it again. Launching Tlack again shows the existing window.
 12. Dropping a file on a conversation uploads it.
-13. **Tlack > Check for Updates…** reports the latest version.
+13. **Tlack > Check for Updates…** reports the latest version in a sheet on the main window, also after **Window > Close Window**.
