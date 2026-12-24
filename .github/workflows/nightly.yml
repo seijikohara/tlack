@@ -1,0 +1,151 @@
+name: Nightly
+
+# Every push to main builds Tlack for every platform and replaces the assets of the prerelease
+# `nightly`. Pull requests that change this workflow run the build without publishing. See
+# docs/release.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/nightly.yml
+      - .github/actions/setup/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# On main, a running build finishes and only the newest waiting run is kept, so two runs never
+# publish at the same time.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUN_VERSION: 1.4.5
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Choose the version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A nightly build must be older than the next release and newer than the last one, because
+      # the updater offers a release only when its version is higher.
+      - name: Derive the nightly version from Cargo.toml and the release tags
+        id: version
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml \
+            | jq -r '.packages[] | select(.name == "tlack") | .version')"
+          release_tag="$(git ls-remote --tags origin "refs/tags/v${version}")"
+          if [ -n "${release_tag}" ]; then
+            IFS=. read -r major minor patch <<< "${version}"
+            version="${major}.${minor}.$((patch + 1))"
+          fi
+          echo "version=${version}-nightly.${GITHUB_RUN_NUMBER}" | tee -a "${GITHUB_OUTPUT}"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - name: macOS (Intel)
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - name: Linux
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+          # No MSI: its version format rejects a prerelease such as `-nightly.1`.
+          - name: Windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      BUNDLES: ${{ matrix.bundles }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+          rust-target: ${{ matrix.target }}
+      # Without updater artifacts, the build needs no signing key.
+      - name: Build
+        run: |
+          config="${RUNNER_TEMP}/tauri.nightly.conf.json"
+          jq -n --arg version "${VERSION}" \
+            '{version: $version, bundle: {createUpdaterArtifacts: false}}' > "${config}"
+          bun tauri build --target "${TARGET}" --bundles "${BUNDLES}" --config "${config}"
+      # File names without the version keep the download URLs stable.
+      - name: Collect the installers
+        run: |
+          mkdir nightly
+          find "src-tauri/target/${TARGET}/release/bundle" -maxdepth 2 -type f -name "*${VERSION}*" |
+            while read -r file; do
+              name="$(basename "${file}")"
+              mv "${file}" "nightly/${name/${VERSION}/nightly}"
+            done
+          ls -l nightly
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-${{ matrix.target }}
+          path: nightly/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Publish
+    needs: [version, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: nightly-*
+          path: nightly
+          merge-multiple: true
+      - name: Create or update the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          repository_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          cat > notes.md <<EOF
+          The latest build of \`main\`. It is not a tested release, and every push to \`main\` replaces it.
+
+          - Version: \`${VERSION}\`
+          - Commit: ${repository_url}/commit/${GITHUB_SHA}
+          - Build: ${repository_url}/actions/runs/${GITHUB_RUN_ID}
+
+          See [Install](${repository_url}#install) for how to open the application on macOS and Windows.
+          EOF
+          if gh release view nightly --json url; then
+            gh release upload nightly nightly/* --clobber
+            gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/nightly" \
+              -f "sha=${GITHUB_SHA}" -F force=true
+            gh release edit nightly --notes-file notes.md
+          else
+            gh release create nightly nightly/* --target "${GITHUB_SHA}" --title "Tlack nightly" \
+              --notes-file notes.md --prerelease --latest=false
+          fi

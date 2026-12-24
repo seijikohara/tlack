@@ -27,6 +27,8 @@ Download the installer for your platform from [GitHub Releases](https://github.c
 | Windows               | `Tlack_<version>_x64-setup.exe` or `.msi` |
 | Linux                 | `.AppImage`, `.deb`, or `.rpm`            |
 
+To try the latest state of `main` before a release, download a [nightly build](https://github.com/seijikohara/tlack/releases/tag/nightly). Nightly builds are not tested releases. They replace an installed release and do not update to newer nightly builds.
+
 The macOS application has an ad-hoc signature and is not notarized by Apple. On the first launch, macOS refuses to open it. Open it once from **System Settings > Privacy & Security > Open Anyway**, or remove the quarantine attribute:
 
 ```sh
