@@ -1,0 +1,131 @@
+//! Tlack: a Slack desktop client built with Tauri.
+//!
+//! The main window loads the Slack web client from `https://app.slack.com`. An initialization
+//! script (built from `src/` in the repository root) integrates the page with the desktop:
+//! notifications, and on macOS a title bar that merges with the Slack top bar. See
+//! `docs/architecture.md` for the design.
+
+mod download;
+mod error;
+mod inject;
+#[cfg(test)]
+mod ipc_acl_tests;
+mod menu;
+mod navigation;
+mod notification;
+mod permissions;
+mod settings;
+mod slack;
+mod title;
+#[cfg(target_os = "macos")]
+mod toolbar;
+mod updater;
+mod user_agent;
+mod window;
+mod zoom;
+
+use std::sync::Arc;
+
+use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_log::{Target, TargetKind};
+use tauri_plugin_window_state::StateFlags;
+
+use crate::download::Downloads;
+use crate::notification::{Notifier, PluginSink};
+use crate::settings::{SETTINGS_FILE_NAME, SettingsStore};
+
+/// Name of the application that users see. Keep it equal to `productName` in `tauri.conf.json`,
+/// which names the bundle and the macOS application menu. Identifiers keep the lowercase `tlack`.
+pub(crate) const APP_NAME: &str = "Tlack";
+
+/// Window properties that persist across launches. Visibility is not restored: the main window
+/// always opens visible.
+const PERSISTED_WINDOW_STATE: StateFlags = StateFlags::SIZE
+    .union(StateFlags::POSITION)
+    .union(StateFlags::MAXIMIZED)
+    .union(StateFlags::FULLSCREEN);
+
+/// Least severe log level that the application records.
+const LOG_LEVEL: log::LevelFilter = log::LevelFilter::Info;
+
+/// Registers the commands of the application. The IPC tests share this function, so that they
+/// test the same command set as the application.
+fn register_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![notification::notify])
+}
+
+/// Creates the application state and the main window.
+fn setup<R: Runtime>(app: &AppHandle<R>) -> error::Result<()> {
+    app.manage(Notifier::new(Arc::new(PluginSink::new(app.clone()))));
+    app.manage(Downloads::default());
+    let settings = SettingsStore::load(app.path().app_config_dir()?.join(SETTINGS_FILE_NAME));
+    let zoom = settings.get().zoom();
+    app.manage(settings);
+    notification::listen_for_clicks(app)?;
+    window::create_main_window(app, zoom)?;
+    updater::check_on_startup(app);
+    Ok(())
+}
+
+/// Handles events of the running application: a click on the Dock icon shows the main window
+/// after the user closed (hid) it. Other platforms need no event handling.
+#[cfg(target_os = "macos")]
+fn handle_run_event<R: Runtime>(app: &AppHandle<R>, event: &tauri::RunEvent) {
+    if let tauri::RunEvent::Reopen { .. } = event {
+        window::show_main_window(app);
+    }
+}
+
+/// Runs the application.
+///
+/// # Panics
+///
+/// Panics when the application cannot start, for example when the main window cannot be
+/// created. There is nothing to show the error in at that point.
+#[expect(
+    clippy::expect_used,
+    reason = "the application cannot run without its runtime"
+)]
+pub fn run() {
+    // The single-instance plugin must be the first plugin: a second launch exits before the
+    // other plugins start.
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::show_main_window(app);
+        }))
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(LOG_LEVEL)
+                .targets([
+                    Target::new(TargetKind::Stdout),
+                    Target::new(TargetKind::LogDir { file_name: None }),
+                ])
+                .build(),
+        )
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(PERSISTED_WINDOW_STATE)
+                .with_filter(|label| label == window::MAIN_WINDOW_LABEL)
+                .build(),
+        )
+        .plugin(tauri_plugin_notification::init())
+        // The opener plugin's link handler script would run in the Slack page; tlack opens links
+        // from Rust instead.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .menu(menu::build_menu)
+        .on_menu_event(|app, event| menu::handle_menu_event(app, &event))
+        .setup(|app| Ok(setup(app.handle())?));
+    let app = register_commands(builder)
+        .build(tauri::generate_context!())
+        .expect("failed to start Tlack");
+    #[cfg(target_os = "macos")]
+    app.run(|app, event| handle_run_event(app, &event));
+    #[cfg(not(target_os = "macos"))]
+    app.run(|_, _| {});
+}

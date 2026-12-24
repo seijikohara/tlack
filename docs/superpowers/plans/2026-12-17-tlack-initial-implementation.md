@@ -31,11 +31,11 @@ Each task ends with its checks passing and a commit.
 
 ## Checks
 
-| Area | Commands |
-| --- | --- |
-| TypeScript | `bun run fmt:check`, `bun run check`, `bun test`, `bun run build` |
-| Rust | `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo deny check` |
-| Application | `bun tauri build --debug`, then the on-device checklist in `docs/architecture.md` |
+| Area        | Commands                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| TypeScript  | `bun run fmt:check`, `bun run check`, `bun test`, `bun run build`                                        |
+| Rust        | `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo deny check` |
+| Application | `bun tauri build --debug`, then the on-device checklist in `docs/architecture.md`                        |
 
 ## Out of scope
 

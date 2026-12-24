@@ -1,0 +1,27 @@
+{
+  "name": "tlack",
+  "private": true,
+  "type": "module",
+  "description": "A desktop client for Slack built with Tauri",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seijikohara/tlack"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=browser --format=iife --minify --outfile=dist/tlack-inject.js",
+    "check": "bun check --no-script",
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "test": "bun test",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/bun": "1.4.5"
+  }
+}

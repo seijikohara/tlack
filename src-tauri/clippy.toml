@@ -1,0 +1,8 @@
+# Tests may unwrap and panic: a failed assertion is the expected way to fail a test.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# Product names in doc comments that `doc_markdown` would otherwise take for code. `..` keeps the
+# default list.
+doc-valid-idents = ["AppKit", ".."]

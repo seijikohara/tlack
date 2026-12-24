@@ -1,0 +1,342 @@
+//! Application menu.
+//!
+//! The web client handles its own keyboard shortcuts. The menu adds what a browser would
+//! otherwise provide: reload, zoom, and history navigation.
+
+use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::settings::SettingsStore;
+use crate::updater;
+use crate::window;
+use crate::zoom::Zoom;
+
+/// Identifiers of the custom menu items.
+mod id {
+    pub(super) const CHECK_FOR_UPDATES: &str = "check-for-updates";
+    pub(super) const RELOAD: &str = "reload";
+    pub(super) const ACTUAL_SIZE: &str = "actual-size";
+    pub(super) const ZOOM_IN: &str = "zoom-in";
+    pub(super) const ZOOM_OUT: &str = "zoom-out";
+    pub(super) const BACK: &str = "back";
+    pub(super) const FORWARD: &str = "forward";
+    pub(super) const PROJECT_PAGE: &str = "project-page";
+    #[cfg(debug_assertions)]
+    pub(super) const DEVTOOLS: &str = "devtools";
+}
+
+/// Keyboard shortcuts of the custom menu items.
+mod accelerator {
+    pub(super) const RELOAD: &str = "CmdOrCtrl+R";
+    pub(super) const ACTUAL_SIZE: &str = "CmdOrCtrl+0";
+    pub(super) const ZOOM_IN: &str = "CmdOrCtrl+=";
+    pub(super) const ZOOM_OUT: &str = "CmdOrCtrl+-";
+    pub(super) const BACK: &str = "CmdOrCtrl+[";
+    pub(super) const FORWARD: &str = "CmdOrCtrl+]";
+    #[cfg(debug_assertions)]
+    pub(super) const DEVTOOLS: &str = "Alt+CmdOrCtrl+I";
+}
+
+/// Project page that the Help menu opens.
+const PROJECT_URL: &str = "https://github.com/seijikohara/tlack";
+
+/// Script that navigates back in the page history.
+const HISTORY_BACK_SCRIPT: &str = "history.back();";
+
+/// Script that navigates forward in the page history.
+const HISTORY_FORWARD_SCRIPT: &str = "history.forward();";
+
+/// A change of the zoom factor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ZoomChange {
+    Reset,
+    In,
+    Out,
+}
+
+impl ZoomChange {
+    fn apply(self, zoom: Zoom) -> Zoom {
+        match self {
+            Self::Reset => Zoom::default(),
+            Self::In => zoom.zoom_in(),
+            Self::Out => zoom.zoom_out(),
+        }
+    }
+}
+
+/// What a custom menu item does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuAction {
+    CheckForUpdates,
+    Reload,
+    Zoom(ZoomChange),
+    Eval(&'static str),
+    OpenProjectPage,
+    #[cfg(debug_assertions)]
+    OpenDevtools,
+}
+
+/// Maps a menu item identifier to its action. Returns `None` for predefined items.
+fn action_for(menu_id: &str) -> Option<MenuAction> {
+    Some(match menu_id {
+        id::CHECK_FOR_UPDATES => MenuAction::CheckForUpdates,
+        id::RELOAD => MenuAction::Reload,
+        id::ACTUAL_SIZE => MenuAction::Zoom(ZoomChange::Reset),
+        id::ZOOM_IN => MenuAction::Zoom(ZoomChange::In),
+        id::ZOOM_OUT => MenuAction::Zoom(ZoomChange::Out),
+        id::BACK => MenuAction::Eval(HISTORY_BACK_SCRIPT),
+        id::FORWARD => MenuAction::Eval(HISTORY_FORWARD_SCRIPT),
+        id::PROJECT_PAGE => MenuAction::OpenProjectPage,
+        #[cfg(debug_assertions)]
+        id::DEVTOOLS => MenuAction::OpenDevtools,
+        _ => return None,
+    })
+}
+
+fn item<R: Runtime>(
+    app: &AppHandle<R>,
+    menu_id: &str,
+    text: &str,
+    shortcut: Option<&str>,
+) -> tauri::Result<MenuItem<R>> {
+    MenuItem::with_id(app, menu_id, text, true, shortcut)
+}
+
+/// Builds the application submenu (macOS) or the File submenu (Windows and Linux).
+fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    let check_for_updates = item(app, id::CHECK_FOR_UPDATES, "Check for Updates…", None)?;
+    #[cfg(target_os = "macos")]
+    let submenu = Submenu::with_items(
+        app,
+        crate::APP_NAME,
+        true,
+        &[
+            &PredefinedMenuItem::about(app, None, None)?,
+            &check_for_updates,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::services(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::quit(app, None)?,
+        ],
+    );
+    #[cfg(not(target_os = "macos"))]
+    let submenu = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[
+            &check_for_updates,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::quit(app, None)?,
+        ],
+    );
+    submenu
+}
+
+fn edit_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::paste_and_match_style(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )
+}
+
+fn view_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    let reload = item(app, id::RELOAD, "Reload", Some(accelerator::RELOAD))?;
+    let view_separator = PredefinedMenuItem::separator(app)?;
+    let actual_size = item(
+        app,
+        id::ACTUAL_SIZE,
+        "Actual Size",
+        Some(accelerator::ACTUAL_SIZE),
+    )?;
+    let zoom_in = item(app, id::ZOOM_IN, "Zoom In", Some(accelerator::ZOOM_IN))?;
+    let zoom_out = item(app, id::ZOOM_OUT, "Zoom Out", Some(accelerator::ZOOM_OUT))?;
+    let fullscreen_separator = PredefinedMenuItem::separator(app)?;
+    let fullscreen = PredefinedMenuItem::fullscreen(app, None)?;
+    #[cfg_attr(
+        not(debug_assertions),
+        expect(unused_mut, reason = "only debug builds add Developer Tools")
+    )]
+    let mut items: Vec<&dyn IsMenuItem<R>> = vec![
+        &reload,
+        &view_separator,
+        &actual_size,
+        &zoom_in,
+        &zoom_out,
+        &fullscreen_separator,
+        &fullscreen,
+    ];
+    #[cfg(debug_assertions)]
+    let devtools = item(
+        app,
+        id::DEVTOOLS,
+        "Developer Tools",
+        Some(accelerator::DEVTOOLS),
+    )?;
+    #[cfg(debug_assertions)]
+    items.push(&devtools);
+    Submenu::with_items(app, "View", true, &items)
+}
+
+fn history_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    Submenu::with_items(
+        app,
+        "History",
+        true,
+        &[
+            &item(app, id::BACK, "Back", Some(accelerator::BACK))?,
+            &item(app, id::FORWARD, "Forward", Some(accelerator::FORWARD))?,
+        ],
+    )
+}
+
+fn window_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::close_window(app, None)?,
+        ],
+    )
+}
+
+fn help_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    Submenu::with_items(
+        app,
+        "Help",
+        true,
+        &[&item(
+            app,
+            id::PROJECT_PAGE,
+            &format!("{} on GitHub", crate::APP_NAME),
+            None,
+        )?],
+    )
+}
+
+/// Builds the application menu.
+pub(crate) fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    Menu::with_items(
+        app,
+        &[
+            &app_submenu(app)?,
+            &edit_submenu(app)?,
+            &view_submenu(app)?,
+            &history_submenu(app)?,
+            &window_submenu(app)?,
+            &help_submenu(app)?,
+        ],
+    )
+}
+
+/// Applies `change` to the zoom of the main window and stores the new zoom.
+fn change_zoom<R: Runtime>(app: &AppHandle<R>, change: ZoomChange) {
+    let store = app.state::<SettingsStore>();
+    let result = store
+        .update(|settings| settings.zoom = change.apply(settings.zoom()).factor())
+        .and_then(|settings| {
+            if let Some(window) = app.get_webview_window(window::MAIN_WINDOW_LABEL) {
+                window.set_zoom(settings.zoom().factor())?;
+            }
+            Ok(())
+        });
+    if let Err(error) = result {
+        log::warn!("failed to change the zoom: {error}");
+    }
+}
+
+/// Handles a click on a menu item.
+pub(crate) fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: &MenuEvent) {
+    let Some(action) = action_for(event.id().as_ref()) else {
+        return;
+    };
+    let main = app.get_webview_window(window::MAIN_WINDOW_LABEL);
+    let result = match action {
+        MenuAction::CheckForUpdates => {
+            updater::check_interactively(app);
+            Ok(())
+        }
+        MenuAction::Reload => main.map_or(Ok(()), |window| window.reload()),
+        MenuAction::Zoom(change) => {
+            change_zoom(app, change);
+            Ok(())
+        }
+        MenuAction::Eval(script) => main.map_or(Ok(()), |window| window.eval(script)),
+        MenuAction::OpenProjectPage => {
+            if let Err(error) = app.opener().open_url(PROJECT_URL, None::<&str>) {
+                log::warn!("failed to open the project page: {error}");
+            }
+            Ok(())
+        }
+        #[cfg(debug_assertions)]
+        MenuAction::OpenDevtools => {
+            if let Some(window) = window::show_main_window(app) {
+                window.open_devtools();
+            }
+            Ok(())
+        }
+    };
+    if let Err(error) = result {
+        log::warn!("menu action {action:?} failed: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_items_map_to_actions() {
+        let cases = [
+            (id::CHECK_FOR_UPDATES, MenuAction::CheckForUpdates),
+            (id::RELOAD, MenuAction::Reload),
+            (id::ACTUAL_SIZE, MenuAction::Zoom(ZoomChange::Reset)),
+            (id::ZOOM_IN, MenuAction::Zoom(ZoomChange::In)),
+            (id::ZOOM_OUT, MenuAction::Zoom(ZoomChange::Out)),
+            (id::BACK, MenuAction::Eval(HISTORY_BACK_SCRIPT)),
+            (id::FORWARD, MenuAction::Eval(HISTORY_FORWARD_SCRIPT)),
+            (id::PROJECT_PAGE, MenuAction::OpenProjectPage),
+        ];
+        for (menu_id, expected) in cases {
+            assert_eq!(action_for(menu_id), Some(expected), "{menu_id}");
+        }
+    }
+
+    #[test]
+    fn predefined_items_have_no_action() {
+        assert_eq!(action_for("quit"), None);
+    }
+
+    #[test]
+    fn zoom_changes_step_and_reset() {
+        let zoomed = Zoom::new(1.5);
+        assert_eq!(ZoomChange::Reset.apply(zoomed), Zoom::default());
+        assert_eq!(ZoomChange::In.apply(zoomed), Zoom::new(1.6));
+        assert_eq!(ZoomChange::Out.apply(zoomed), Zoom::new(1.4));
+    }
+
+    #[test]
+    fn project_url_is_https() {
+        assert!(PROJECT_URL.starts_with("https://"));
+    }
+}

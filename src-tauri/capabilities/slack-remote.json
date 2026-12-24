@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "slack-remote",
+  "description": "Commands that the Slack web client in the main window may call. Every script on https://app.slack.com can call these commands, so keep the list minimal. notification:allow-is-permission-granted answers the permission query that the notification plugin's own script sends on every page load; without it the query fails in the page.",
+  "local": false,
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://app.slack.com"]
+  },
+  "permissions": [
+    "allow-notify",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "notification:allow-is-permission-granted"
+  ]
+}
