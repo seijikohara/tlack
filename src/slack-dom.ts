@@ -7,6 +7,9 @@ export const SLACK_CLIENT_HOST = "app.slack.com";
 /** Path of the Slack web client on {@link SLACK_CLIENT_HOST}. */
 export const SLACK_CLIENT_PATH = "/client";
 
+/** Suffix of the hosts that answer the API requests of the web client. */
+const SLACK_HOST_SUFFIX = ".slack.com";
+
 /** Selectors of the Slack top bar, most specific first. */
 export const TOP_BAR_SELECTORS: readonly string[] = ['[data-qa="top-nav"]', ".p-ia4_top_nav"];
 
@@ -27,4 +30,9 @@ export function isSlackClientUrl(url: URL): boolean {
     isSlackClientHost(url) &&
     (url.pathname === SLACK_CLIENT_PATH || url.pathname.startsWith(`${SLACK_CLIENT_PATH}/`))
   );
+}
+
+/** Returns whether a request to `url` goes to a Slack host, such as the host of a workspace. */
+export function isSlackRequestUrl(url: URL): boolean {
+  return url.protocol === "https:" && url.hostname.endsWith(SLACK_HOST_SUFFIX);
 }
