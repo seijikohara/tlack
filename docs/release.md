@@ -1,60 +1,71 @@
 # Releases and updates
 
-A release builds Tlack for macOS (Apple silicon and Intel), Windows, and Linux with `.github/workflows/release.yml`, and publishes the installers and the updater files on GitHub Releases. Installed copies of Tlack check `latest.json` of the latest release at startup and from **Check for Updates…**.
+This document is for maintainers of Tlack.
+It explains how the two channels work. For the steps of a release, read [CONTRIBUTING](../CONTRIBUTING.md#publish-a-release).
+
+| Channel | Source              | Workflow                        | Version                          | Tag          |
+| ------- | ------------------- | ------------------------------- | -------------------------------- | ------------ |
+| Release | A push to `main`    | `.github/workflows/release.yml` | `<version>`                      | `v<version>` |
+| Nightly | A push to `develop` | `.github/workflows/nightly.yml` | `<version>-nightly.<run number>` | `nightly`    |
+
+`src-tauri/Cargo.toml` is the only place that holds `<version>`.
+
+## Packages
+
+Both workflows call `.github/workflows/build.yml`, so each nightly build also tests the release build.
+The signed packages for the updater and `latest.json` are an exception: only a release creates them.
+
+| System  | File                                           | Purpose                                 |
+| ------- | ---------------------------------------------- | --------------------------------------- |
+| macOS   | `Tlack-macos-universal.dmg`                    | Installation on Apple silicon and Intel |
+| macOS   | `Tlack-macos-universal.app.tar.gz`             | Update, only in a release               |
+| Windows | `Tlack-windows-x64-setup.exe`                  | Installation and update                 |
+| Linux   | `Tlack-linux-x64.AppImage`, `.deb`, and `.rpm` | Installation and update                 |
+
+- The names of nightly packages start with `Tlack-nightly`.
+- The names contain no version, so the download links in the README never change.
+- There is no MSI package, because its version format rejects a prerelease such as `-nightly.1`.
+- Each package contains the licenses of the dependencies, which `script/third-party-licenses.ts` collects. The script fails if a new dependency has no license text.
+- GitHub stores a signed record of the origin of each package (`actions/attest`).
 
 ## Signing key
 
-The updater accepts only updates signed with the key whose public part is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+The updater accepts only packages from the holder of the private key.
+The public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
 
-- The private key is outside the repository: `~/.tauri/tlack.key` on the maintainer's machine. It has no password.
-- CI reads the private key from the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Register it once:
+- The private key is not in the repository. The maintainer has it in `~/.tauri/tlack.key`. It has no password.
+- The release workflow reads it from the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Without the secret, the workflow stops before the build. Register the secret once:
 
   ```sh
   gh secret set TAURI_SIGNING_PRIVATE_KEY --repo seijikohara/tlack < ~/.tauri/tlack.key
   ```
 
-- Keep a backup of the private key. Without it, installed copies cannot receive updates; a new key requires every user to reinstall Tlack.
-- To use a password-protected key, generate it with `bun tauri signer generate -w ~/.tauri/tlack.key`, update the public key in `tauri.conf.json`, and register the password as the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Keep a backup of the private key. Without it, installed copies cannot get updates, and every user must install Tlack again.
 
-## Releasing a version
+## Updates
 
-1. Set the version in `src-tauri/Cargo.toml` (the only place that holds it) and run `cargo check` in `src-tauri` to update `Cargo.lock`.
-2. Commit the change on `main`, for example `chore: release 0.2.0`.
-3. Tag the commit and push the tag:
+Installed copies read `releases/latest/download/latest.json` at each start and after **Check for Updates…**.
+`script/updater-manifest.ts` creates the file from the signatures of the packages.
+The script fails if a package is missing or if a signature belongs to another key.
 
-   ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
+A release appears with all its files at once, so an installed copy never sees an incomplete release.
 
-4. The workflow fails when the tag does not match the version in `Cargo.toml`. Otherwise it creates a draft release with the installers, the `.sig` files, and `latest.json`.
-5. Check the draft: every platform has its installer, and `latest.json` lists `darwin-aarch64`, `darwin-x86_64`, `linux-x86_64`, and `windows-x86_64`.
-6. Publish the draft. Installed copies see the update from then on, because the updater endpoint is `releases/latest/download/latest.json`.
+GitHub leaves prereleases out of `releases/latest`. The channels therefore behave as follows:
+
+- A release never offers a nightly build.
+- A nightly build offers the next release, but not a newer nightly build. For this reason, its version must be between two releases. After the release of `<version>`, `script/version` increases the patch number for the next nightly builds.
 
 ## Nightly builds
 
-Every push to `main` builds Tlack with `.github/workflows/nightly.yml` and replaces the assets of the prerelease [`nightly`](https://github.com/seijikohara/tlack/releases/tag/nightly). The workflow can also be started by hand from the Actions page.
-
-- The assets change only after the builds for every platform succeed. The nightly workflow does not wait for the CI workflow.
-- When several pushes arrive during a build, only the newest of them is built next.
-- The version is `<version>-nightly.<run number>`, where `<version>` comes from `src-tauri/Cargo.toml`. When the tag `v<version>` exists, the patch number increases by one. A nightly build is therefore older than the next release and newer than the last one.
-- The updater endpoint ignores prereleases, so installed releases never update to a nightly build. A nightly build offers the next release when it is published, but it does not update to a newer nightly build.
-- The build creates no updater artifacts, so it does not need the signing key.
-- Windows has only the NSIS installer, because the MSI version format rejects a prerelease such as `-nightly.1`.
-- A nightly build has the same name and bundle identifier as a release. Installing it replaces the installed release and keeps its data.
-
-Pull requests that change the workflow or `.github/actions/setup` run the build without publishing. Download the installers from the artifacts of the run to test them.
-
-## Local builds
-
-A local build without the private key fails at the updater signing step. Build without updater artifacts instead:
-
-```sh
-bun tauri build --debug --bundles app -c '{"bundle":{"createUpdaterArtifacts":false}}'
-```
-
-The application is at `src-tauri/target/debug/bundle/macos/Tlack.app`.
+- The packages change only after the builds for all systems succeed. The workflow does not wait for the CI workflow.
+- When several commits arrive during a build, only the latest of them is built next.
+- A nightly build has the same name and bundle identifier as a release. Its installation replaces the release and keeps the data of the user.
+- The build needs no signing key, because it creates no packages for the updater.
+- A pull request that changes the build runs it without publishing. To test the packages, download the artifacts of the run.
 
 ## Code signing
 
-macOS builds have an ad-hoc signature (`signingIdentity: "-"`) and are not notarized; Windows builds are not signed. The README explains how users open them. Signing with an Apple Developer ID or a Windows certificate needs the certificates as repository secrets and the corresponding `tauri-action` environment variables.
+The macOS app has an ad hoc signature (`signingIdentity: "-"`), and Apple has not notarized it.
+The Windows installer has no signature.
+Both need paid certificates. With certificates, add them as repository secrets and pass them to the build step in `build.yml`.
+Tauri describes the variables for [macOS](https://v2.tauri.app/distribute/sign/macos/) and [Windows](https://v2.tauri.app/distribute/sign/windows/).

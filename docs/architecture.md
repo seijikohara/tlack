@@ -1,5 +1,7 @@
 # Architecture
 
+This document is for developers who change Tlack. For the build and the branches, read [CONTRIBUTING](../CONTRIBUTING.md).
+
 Tlack has two parts:
 
 - A Rust application (`src-tauri/`) that owns the windows, the menu, notifications, downloads, settings, and updates.
@@ -56,14 +58,15 @@ Everything else runs in Rust without IPC:
 
 ### TypeScript (`src/`)
 
-| Module            | Responsibility                                                   |
-| ----------------- | ---------------------------------------------------------------- |
-| `index.ts`        | Entry point; installs the features on the Slack client host only |
-| `config.ts`       | Reads the configuration that Rust defines before the bundle      |
-| `slack-dom.ts`    | Slack DOM selectors and URL checks                               |
-| `notification.ts` | `Notification` replacement and click dispatch                    |
-| `title-bar.ts`    | Drag region on the Slack top bar and the traffic light inset     |
-| `ipc.ts`          | `notify` command wrapper                                         |
+| Module            | Responsibility                                                           |
+| ----------------- | ------------------------------------------------------------------------ |
+| `index.ts`        | Entry point; installs the features on the Slack client host only         |
+| `config.ts`       | Reads the configuration that Rust defines before the bundle              |
+| `slack-dom.ts`    | Slack DOM selectors and URL checks                                       |
+| `notification.ts` | `Notification` replacement and click dispatch                            |
+| `title-bar.ts`    | Drag region on the Slack top bar and the traffic light inset             |
+| `request-gate.ts` | Limits the first requests to a Slack host that has not answered recently |
+| `ipc.ts`          | `notify` command wrapper                                                 |
 
 ## Title bar (macOS)
 
@@ -85,6 +88,24 @@ Native identifiers are independent of page identifiers. A new page load forgets 
 
 WKWebView has no web Notification API, so the replacement is necessary on macOS. It also replaces `ServiceWorkerRegistration.prototype.showNotification` and the `notifications` permission query.
 
+## Request gate
+
+After the start, and after a pause, Slack sends about ten API requests at the same moment over a new HTTP/2 connection.
+In WKWebView, some of these requests sometimes never get a response. Slack waits for them, so the page stays empty.
+The connection itself works: a request that starts a moment later gets its response.
+
+`request-gate.ts` avoids the simultaneous start. It replaces `open`, `send`, and `abort` of `XMLHttpRequest`, which Slack uses for its API:
+
+1. The first request to a host that has not answered for 10 seconds starts immediately.
+2. The gate holds the other requests to this host until the first one gets a response, fails, or takes longer than 3 seconds.
+3. While the host answers, all requests start immediately.
+
+Synchronous requests and requests to other sites pass without a change.
+If Slack aborts a held request, the gate starts and aborts the native request, so that Slack gets the usual events.
+
+The network log of macOS showed the effect at the start of the app. Without the gate, 7 of 17 starts had requests without a response. With the gate, there were none in 22 starts.
+These measurements come from one Mac on macOS 26. Safari had the same problem there, and Chrome did not. It is not known whether WebKit, macOS, or a proxy on the network loses the requests.
+
 ## Slack-specific details
 
 | Detail               | Value                                                                                                                                                          | Where           |
@@ -94,12 +115,13 @@ WKWebView has no web Notification API, so the replacement is necessary on macOS.
 | Traffic light spacer | `.p-ia4_top_nav__native_ui_spacer`                                                                                                                             | `slack-dom.ts`  |
 | Unread count         | `N new items` segment of the title; legacy `(N)` and `*` prefixes                                                                                              | `title.rs`      |
 | File drops           | The native drag-and-drop handler is disabled so that drops reach Slack                                                                                         | `window.rs`     |
+| API requests         | `XMLHttpRequest` to hosts below `.slack.com`                                                                                                                   | `slack-dom.ts`  |
 | Pop-ups              | `window.open` with a size opens an in-app window that keeps `window.opener`                                                                                    | `navigation.rs` |
 | Sign-in pages        | `/ssb`, `/signin`, `/workspace-signin`, `/get-started` on `slack.com` open in the main window when Slack requests a new window, such as for adding a workspace | `slack.rs`      |
 
 ## Manual verification
 
-WebDriver does not support macOS, so a person verifies these items on macOS before every release. Use a bundled build (`bun tauri build`), not `bun tauri dev`: the two decide differently which pages are local content (see [Security model](#security-model)).
+WebDriver does not support macOS, so a person verifies these items on macOS before every release. Use the nightly build or another bundled build (`bun tauri build`), not `bun tauri dev`: the two decide differently which pages are local content (see [Security model](#security-model)).
 
 1. Without a signed-in session, the Slack sign-in page shows with the standard title bar.
 2. After signing in, the traffic lights sit in the Slack top bar without covering Slack controls.
@@ -108,9 +130,10 @@ WebDriver does not support macOS, so a person verifies these items on macOS befo
 5. The Dock icon shows the unread count and clears it after reading.
 6. A link in a message opens in the default browser.
 7. **Add a workspace** in the workspace menu opens the Slack sign-in page in the Tlack window, not in the browser. After signing in, the workspace menu lists both workspaces.
-8. Downloading a file saves it to the download folder and shows a notification that reveals it.
-9. Command-=, Command-minus, and Command-0 change the zoom, and the zoom persists after a restart.
-10. Command-R reloads; Command-[ and Command-] navigate the history.
-11. Command-W hides the window; clicking the Dock icon shows it again. Launching Tlack again shows the existing window.
-12. Dropping a file on a conversation uploads it.
-13. **Tlack > Check for Updates…** reports the latest version in a sheet on the main window, also after **Window > Close Window**.
+8. Switching between two workspaces shows the other workspace without a stop, also as the first action after the start.
+9. Downloading a file saves it to the download folder and shows a notification that reveals it.
+10. Command-=, Command-minus, and Command-0 change the zoom, and the zoom persists after a restart.
+11. Command-R reloads; Command-[ and Command-] navigate the history.
+12. Command-W hides the window; clicking the Dock icon shows it again. Launching Tlack again shows the existing window.
+13. Dropping a file on a conversation uploads it.
+14. **Tlack > Check for Updates…** reports the latest version in a sheet on the main window, also after **Window > Close Window**.

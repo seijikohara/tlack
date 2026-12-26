@@ -5,8 +5,8 @@ inputs:
   bun-version:
     description: The Bun version to install.
     required: true
-  rust-target:
-    description: An additional Rust target to install, such as x86_64-apple-darwin.
+  rust-targets:
+    description: Additional Rust targets to install, separated by spaces.
     required: false
     default: ""
 
@@ -27,16 +27,17 @@ runs:
     - name: Install the Rust toolchain
       shell: bash
       env:
-        RUST_TARGET: ${{ inputs.rust-target }}
+        RUST_TARGETS: ${{ inputs.rust-targets }}
       run: |
         rustup toolchain install
-        if [ -n "${RUST_TARGET}" ]; then
-          rustup target add "${RUST_TARGET}"
+        read -ra targets <<< "${RUST_TARGETS}"
+        if [[ "${#targets[@]}" -gt 0 ]]; then
+          rustup target add "${targets[@]}"
         fi
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: src-tauri
-        key: ${{ inputs.rust-target }}
+        key: ${{ inputs.rust-targets }}
     - name: Install the npm dependencies
       shell: bash
       run: bun install --frozen-lockfile
