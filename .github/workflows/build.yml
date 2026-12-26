@@ -1,8 +1,8 @@
 name: Build
 
 # Builds the packages for every platform. The nightly build and the release use the same steps, so
-# each nightly build also tests the release build. The packages are artifacts whose names start
-# with "package-".
+# each nightly build also tests the release build. Only a release creates the signed packages for
+# the updater. The packages are artifacts whose names start with "package-".
 on:
   workflow_call:
     inputs:

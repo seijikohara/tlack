@@ -92,7 +92,10 @@ To update the cask immediately, run `gh workflow run update.yml --repo seijikoha
 
 If the release workflow fails, no release appears.
 Correct the cause, and run `gh workflow run release.yml --ref main`.
-If the nightly workflow fails, the previous nightly build stays available.
+If a workflow file on `develop` has changed in the meantime, merge `develop` into `main` instead. GitHub rejects a release whose workflow files differ from the default branch.
+
+If a build of the nightly workflow fails, the previous nightly build stays available.
+If the publication fails, some packages can be missing. Run the workflow again.
 
 ## Protected branches and tags
 
