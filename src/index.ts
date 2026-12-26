@@ -4,6 +4,7 @@
 import { takeConfig } from "./config.ts";
 import { sendNotification } from "./ipc.ts";
 import { installNotificationShim } from "./notification.ts";
+import { installRequestGate } from "./request-gate.ts";
 import { isSlackClientHost, isSlackClientUrl } from "./slack-dom.ts";
 import { installTitleBar } from "./title-bar.ts";
 
@@ -24,6 +25,7 @@ function main(): void {
   if (!isSlackClientHost(url)) {
     return;
   }
+  installRequestGate(XMLHttpRequest, url.href);
   installNotificationShim(window, sendNotification);
   if (config.integrateTitleBar && isSlackClientUrl(url)) {
     installTitleBar(document, config.trafficLightInset);
