@@ -98,10 +98,11 @@ jobs:
             # command publishes.
             gh release edit nightly --target "${GITHUB_SHA}" --draft=false \
               --title "${title}" --notes-file notes.md --prerelease
-            # The tag moves last, so it never names a commit without a build.
-            gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/nightly" \
-              -f sha="${GITHUB_SHA}" -F force=true --silent
           else
             gh release create nightly packages/* --target "${GITHUB_SHA}" \
               --title "${title}" --notes-file notes.md --prerelease
           fi
+          # The tag moves last, so it never names a commit without a build. A new release needs this
+          # step too, because GitHub ignores the target if the tag already exists.
+          gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/nightly" \
+            -f sha="${GITHUB_SHA}" -F force=true --silent

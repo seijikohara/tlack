@@ -13,6 +13,7 @@ It explains how the two channels work. For the steps of a release, read [CONTRIB
 ## Packages
 
 Both workflows call `.github/workflows/build.yml`, so each nightly build also tests the release build.
+The signed packages for the updater and `latest.json` are an exception: only a release creates them.
 
 | System  | File                                           | Purpose                                 |
 | ------- | ---------------------------------------------- | --------------------------------------- |
