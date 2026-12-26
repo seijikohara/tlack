@@ -1,74 +1,131 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" alt="" width="112">
+
 # Tlack
 
-Tlack is a lightweight Slack desktop client built with [Tauri 2](https://v2.tauri.app/). It shows the Slack web client from `https://app.slack.com` in the system webview and adds what a desktop application needs.
+**Slack in a small native window**
 
-Tlack is an independent project. It is not affiliated with, endorsed by, or supported by Slack Technologies, LLC or Salesforce, Inc. "Slack" is a trademark of Slack Technologies, LLC.
+[![CI](https://github.com/seijikohara/tlack/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/seijikohara/tlack/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/seijikohara/tlack?label=release)](https://github.com/seijikohara/tlack/releases/latest)
+[![License](https://img.shields.io/github/license/seijikohara/tlack)](LICENSE)
 
-## Features
+[Install](#install) | [User guide](docs/guide.md) | [Contribute](CONTRIBUTING.md)
 
-- The Slack web client in a native window that uses the system webview (WebKit on macOS and Linux, WebView2 on Windows).
-- On macOS, a title bar that merges with the Slack top bar, as in the official application. Drag the window by the empty area of the top bar and double-click it to zoom. Sign-in pages use the standard title bar.
-- Native notifications for Slack messages. Clicking a notification opens the conversation.
-- The unread count on the Dock icon (macOS) and on Linux launchers that show badges.
-- Downloads to the download folder, with a notification that reveals the file.
-- Links open in the default browser. Sign-in pop-ups from integrations open in a Tlack window, and adding a workspace signs in within Tlack.
-- Zoom (Command or Control with `=`, `-`, and `0`) that persists across launches, reload, and history navigation.
-- Window size and position that persist across launches. On macOS, closing the window hides it; click the Dock icon to show it again.
-- Automatic updates from GitHub Releases, verified with a signature.
+</div>
+
+Tlack is a desktop client for Slack, built with [Tauri](https://v2.tauri.app/).
+It shows the Slack web client in the webview of your system instead of a bundled browser, so the download for a Mac is smaller than 10 MB.
+
+- **Native notifications:** A click on a notification opens the conversation.
+- **Unread count:** The Dock icon shows the number of unread items.
+- **One title bar:** On macOS, the window controls sit inside the Slack top bar, as in the official app.
+- **Downloads:** Files go to your download folder. A notification shows the finished file.
+- **Links:** Web links open in your default browser.
+- **Automatic updates:** Tlack offers each new release and checks its signature before the installation.
+
+Tlack is an independent project.
+Slack Technologies, LLC and Salesforce, Inc. do not make, endorse, or support it.
+"Slack" is a trademark of Slack Technologies, LLC.
 
 ## Install
 
-Download the installer for your platform from [GitHub Releases](https://github.com/seijikohara/tlack/releases):
+| System  | Requirement                                                                       |
+| ------- | --------------------------------------------------------------------------------- |
+| macOS   | macOS 13 or later, on a Mac with Apple silicon or an Intel processor              |
+| Windows | Windows 10 or later, 64-bit                                                       |
+| Linux   | A 64-bit distribution with WebKitGTK 4.1, such as Ubuntu 22.04 or a later version |
 
-| Platform              | File                                      |
-| --------------------- | ----------------------------------------- |
-| macOS (Apple silicon) | `Tlack_<version>_aarch64.dmg`             |
-| macOS (Intel)         | `Tlack_<version>_x64.dmg`                 |
-| Windows               | `Tlack_<version>_x64-setup.exe` or `.msi` |
-| Linux                 | `.AppImage`, `.deb`, or `.rpm`            |
+The development uses macOS 26 on Apple silicon.
+The automated tests also run on Windows and Linux, but nobody has tested the app there by hand.
 
-To try the latest state of `main` before a release, download a [nightly build](https://github.com/seijikohara/tlack/releases/tag/nightly). Nightly builds are not tested releases. They replace an installed release and do not update to newer nightly builds.
+### Install with Homebrew on macOS
 
-The macOS application has an ad-hoc signature and is not notarized by Apple. On the first launch, macOS refuses to open it. Open it once from **System Settings > Privacy & Security > Open Anyway**, or remove the quarantine attribute:
+1. Run this command:
+
+   ```sh
+   brew install --cask seijikohara/tap/tlack
+   ```
+
+2. [Approve the app](#approve-the-app).
+
+To remove the app, run `brew uninstall --cask tlack`.
+With the option `--zap`, Homebrew also removes your settings and your sign-in.
+
+For the nightly build, use the cask `seijikohara/tap/tlack@nightly` instead.
+It contains the latest commit of the `develop` branch.
+You can install only one of the two casks.
+
+### Install without Homebrew
+
+1. Download a package:
+
+   | System  | Release                                                                                                                                                                                                                                                                                         | Nightly                                                                                                                                                                                                                                                                                                                    |
+   | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | macOS   | [`.dmg`](https://github.com/seijikohara/tlack/releases/latest/download/Tlack-macos-universal.dmg)                                                                                                                                                                                               | [`.dmg`](https://github.com/seijikohara/tlack/releases/download/nightly/Tlack-nightly-macos-universal.dmg)                                                                                                                                                                                                                 |
+   | Windows | [`-setup.exe`](https://github.com/seijikohara/tlack/releases/latest/download/Tlack-windows-x64-setup.exe)                                                                                                                                                                                       | [`-setup.exe`](https://github.com/seijikohara/tlack/releases/download/nightly/Tlack-nightly-windows-x64-setup.exe)                                                                                                                                                                                                         |
+   | Linux   | [`.AppImage`](https://github.com/seijikohara/tlack/releases/latest/download/Tlack-linux-x64.AppImage), [`.deb`](https://github.com/seijikohara/tlack/releases/latest/download/Tlack-linux-x64.deb), [`.rpm`](https://github.com/seijikohara/tlack/releases/latest/download/Tlack-linux-x64.rpm) | [`.AppImage`](https://github.com/seijikohara/tlack/releases/download/nightly/Tlack-nightly-linux-x64.AppImage), [`.deb`](https://github.com/seijikohara/tlack/releases/download/nightly/Tlack-nightly-linux-x64.deb), [`.rpm`](https://github.com/seijikohara/tlack/releases/download/nightly/Tlack-nightly-linux-x64.rpm) |
+
+   A release comes from the `main` branch. A nightly build contains the latest commit of the `develop` branch.
+
+2. Install the package. On macOS, open it and move **Tlack** to the **Applications** folder.
+3. [Approve the app](#approve-the-app).
+
+A nightly build replaces an installed release and keeps your sign-in.
+
+### Approve the app
+
+The packages have no signature from a certificate that Apple or Microsoft trusts.
+Such certificates cost a yearly fee, and this project does not have them.
+Approve the app only if you trust this repository.
+
+On macOS, the system blocks the first start:
+
+1. Open **Tlack**, and close the warning.
+2. Open **System Settings**, and select **Privacy & Security**.
+3. Scroll down to **Security**, and select **Open Anyway** next to the message about Tlack. The button disappears about one hour after step 1.
+4. Enter your login password.
+
+[Apple describes these steps](https://support.apple.com/en-us/102445) in more detail.
+
+On Windows, Microsoft Defender SmartScreen shows a warning when you open the installer.
+Select **More info**, and then **Run anyway**.
+
+### Verify the download
+
+GitHub signs a record of the origin of each package.
+To make sure that this repository produced your download, run this command before you open the package:
 
 ```sh
-xattr -d com.apple.quarantine /Applications/Tlack.app
+gh attestation verify Tlack-macos-universal.dmg --repo seijikohara/tlack
 ```
 
-The Windows installer is not code signed, so Microsoft Defender SmartScreen shows a warning. Choose **More info > Run anyway**.
+For another package, use its file name.
+If the command reports an error, delete the package and download it again.
 
-## Limitations
+## First steps
 
-- Huddles do not work: Slack supports huddles in Chrome and Firefox only, not in WebKit.
-- The integrated title bar exists on macOS only. Windows and Linux use the standard title bar.
-- Organizations that require a managed or compliant device for sign-in can block Tlack. For example, Microsoft Entra ID Conditional Access rejects the sign-in with error 53003, because the Microsoft Enterprise SSO plug-in passes the device identity only to the applications that the organization allows. The administrator can allow Tlack by adding the bundle identifier `io.github.seijikohara.tlack` to the `AppAllowList` of the plug-in. Safari on the same device is not affected.
-- `slack://` links and the "open in the Slack app" sign-in flow are not supported.
-- Slack can change its web client at any time. When it changes the top bar, dragging the window by the top bar stops working until Tlack is updated; everything else keeps working.
+| Goal                    | Action                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| Sign in                 | Enter your workspace in the window. The whole sign-in happens inside Tlack.          |
+| Add another workspace   | Open the workspace menu of Slack, and select **Add a workspace**                     |
+| Change the size of text | Press <kbd>⌘=</kbd> or <kbd>⌘-</kbd>. To return to the default, press <kbd>⌘0</kbd>. |
+| Load the page again     | Press <kbd>⌘R</kbd>                                                                  |
+| Look for a new release  | Select **Tlack > Check for Updates…**                                                |
 
-## Development
+On Windows and Linux, press <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. **Check for Updates…** is in the **File** menu.
 
-Requirements:
+The [user guide](docs/guide.md) explains the notifications, the updates, all keyboard shortcuts, and what to do when something fails.
 
-- [Bun](https://bun.sh/) 1.4.5 or later
-- [Rust](https://www.rust-lang.org/tools/install); `rust-toolchain.toml` selects the version
-- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform
+## Limits
 
-```sh
-bun install
-bun run build      # Build the injected script; cargo needs it
-bun tauri dev      # Run Tlack
-```
-
-Run the checks that CI runs:
-
-```sh
-bun run fmt:check && bun run check && bun test && bun run build
-cd src-tauri
-cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
-```
-
-See [CLAUDE.md](CLAUDE.md) for every command, [docs/architecture.md](docs/architecture.md) for the design, and [docs/release.md](docs/release.md) for releases.
+- **Huddles:** Slack supports huddles only in Chrome and Firefox, not in the webviews of macOS and Linux.
+- **Managed devices:** An organization can require a managed device for the sign-in. Such a rule can block Tlack while Safari works. The [user guide](docs/guide.md#the-sign-in-fails-with-error-53003) explains the reason and what an administrator can change.
+- **Links to the Slack app:** Tlack does not open `slack://` links.
+- **Title bar on Windows and Linux:** Tlack uses the standard title bar there.
+- **Changes by Slack:** Slack can change its web client at any time. If the top bar changes, you can no longer move the window by it until you update Tlack.
 
 ## License
 
-[MIT](LICENSE)
+Tlack uses the [MIT license](LICENSE).
+Each package contains the licenses of all dependencies in the file `ThirdPartyLicenses.txt`.

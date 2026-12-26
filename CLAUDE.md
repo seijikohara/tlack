@@ -36,8 +36,27 @@ Run the commands from the repository root unless a working directory is given.
 - `src-tauri/` is the Rust application. `lib.rs` registers the plugins, the command, and the main window.
 - The Slack page is remote, untrusted content. Every script on `https://app.slack.com` can call the commands that the `slack-remote` capability grants, so the capability grants as little as possible. Badge, zoom, and updates run in Rust without IPC.
 - Slack DOM selectors live in `src/slack-dom.ts`; Slack URLs and hosts live in `src-tauri/src/slack.rs`. Change Slack-specific details there only.
+- `script/` contains the scripts of the build workflows. Write them in TypeScript for Bun, or in Bash when they only call other commands.
 
 See [docs/architecture.md](docs/architecture.md) for the module map and the security model, and [docs/release.md](docs/release.md) for releases and updates.
+
+## Branches
+
+- `develop` is the default branch. Every push to it replaces the prerelease `nightly`.
+- `main` is the released state. Every merge into it publishes a release with the version in `src-tauri/Cargo.toml`.
+- Rulesets require a pull request and the check `CI` for both branches.
+
+## Documents
+
+Keep the documents in sync with the behavior:
+
+| File                                         | Audience                 |
+| -------------------------------------------- | ------------------------ |
+| [README.md](README.md)                       | People who install Tlack |
+| [docs/guide.md](docs/guide.md)               | People who use Tlack     |
+| [CONTRIBUTING.md](CONTRIBUTING.md)           | Developers               |
+| [docs/architecture.md](docs/architecture.md) | Developers               |
+| [docs/release.md](docs/release.md)           | Maintainers              |
 
 ## Rules
 

@@ -1,5 +1,7 @@
 # Architecture
 
+This document is for developers who change Tlack. For the build and the branches, read [CONTRIBUTING](../CONTRIBUTING.md).
+
 Tlack has two parts:
 
 - A Rust application (`src-tauri/`) that owns the windows, the menu, notifications, downloads, settings, and updates.
@@ -99,7 +101,7 @@ WKWebView has no web Notification API, so the replacement is necessary on macOS.
 
 ## Manual verification
 
-WebDriver does not support macOS, so a person verifies these items on macOS before every release. Use a bundled build (`bun tauri build`), not `bun tauri dev`: the two decide differently which pages are local content (see [Security model](#security-model)).
+WebDriver does not support macOS, so a person verifies these items on macOS before every release. Use the nightly build or another bundled build (`bun tauri build`), not `bun tauri dev`: the two decide differently which pages are local content (see [Security model](#security-model)).
 
 1. Without a signed-in session, the Slack sign-in page shows with the standard title bar.
 2. After signing in, the traffic lights sit in the Slack top bar without covering Slack controls.
