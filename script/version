@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# Prints the version of Tlack. src-tauri/Cargo.toml is the only place that holds it.
+#
+# Usage:
+#   script/version                       The version in Cargo.toml.
+#   script/version --release             The same. Fails if the version is already released.
+#   script/version --nightly <number>    The version of a nightly build, such as
+#                                        0.2.0-nightly.7. If the version in Cargo.toml is already
+#                                        released, the patch number increases by one.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+version="$(cargo metadata --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml |
+  jq -r '.packages[] | select(.name == "tlack") | .version')"
+
+case "${1:-}" in
+  --release)
+    tag="$(git ls-remote --tags origin "refs/tags/v${version}")"
+    if [[ -n "${tag}" ]]; then
+      echo "::error::Version ${version} is already released. Increase it in src-tauri/Cargo.toml." >&2
+      exit 1
+    fi
+    ;;
+  --nightly)
+    tag="$(git ls-remote --tags origin "refs/tags/v${version}")"
+    if [[ -n "${tag}" ]]; then
+      IFS=. read -r major minor patch <<<"${version}"
+      version="${major}.${minor}.$((patch + 1))"
+    fi
+    version="${version}-nightly.${2:?The run number is missing}"
+    ;;
+esac
+
+echo "${version}"
