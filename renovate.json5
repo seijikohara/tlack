@@ -1,0 +1,55 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // Shared policy: https://github.com/seijikohara/renovate-config
+  extends: [
+    "github>seijikohara/renovate-config:default.json5",
+    // Update the BUN_VERSION pins in the workflows.
+    "customManagers:githubActionsVersions",
+  ],
+  packageRules: [
+    {
+      // The Tauri CLI rejects a build when an npm package and its crate have different
+      // major or minor versions.
+      description: "Update the Tauri crates and npm packages in one PR",
+      groupName: "tauri",
+      matchPackageNames: ["@tauri-apps/*", "tauri", "tauri-build", "tauri-plugin-*"],
+    },
+    {
+      // src-tauri/Cargo.toml keeps these crates at the versions that tao uses. A minor version
+      // below 1.0 is a breaking change, so compare it with tao before the merge.
+      description: "Update the AppKit bindings in one PR, and review breaking versions",
+      groupName: "objc2",
+      matchManagers: ["cargo"],
+      matchPackageNames: ["objc2", "objc2-*"],
+    },
+    {
+      description: "Do not automerge breaking versions of the AppKit bindings",
+      matchManagers: ["cargo"],
+      matchPackageNames: ["objc2", "objc2-*"],
+      matchUpdateTypes: ["minor", "major"],
+      automerge: false,
+    },
+    {
+      description: "Update Bun and its type definitions in one PR",
+      groupName: "bun",
+      matchPackageNames: ["bun", "@types/bun"],
+    },
+    {
+      description: "Update the Rust toolchain and rust-version in one PR",
+      groupName: "rust toolchain",
+      matchDatasources: ["rust-version"],
+    },
+  ],
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Update rust-version in Cargo.toml together with rust-toolchain.toml",
+      managerFilePatterns: ["/^src-tauri/Cargo\\.toml$/"],
+      matchStrings: ['\\nrust-version = "(?<currentValue>\\d+\\.\\d+)"'],
+      depNameTemplate: "rust",
+      datasourceTemplate: "rust-version",
+      versioningTemplate: "loose",
+      extractVersionTemplate: "^(?<version>\\d+\\.\\d+)",
+    },
+  ],
+}
