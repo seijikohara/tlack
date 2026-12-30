@@ -9,6 +9,8 @@ use tauri_plugin_opener::OpenerExt;
 use crate::download;
 use crate::error::Result;
 use crate::inject::{self, InjectConfig};
+#[cfg(target_os = "macos")]
+use crate::menu;
 use crate::navigation::{self, NavigationDecision, NewWindowDecision};
 use crate::notification::Notifier;
 use crate::permissions;
@@ -236,7 +238,7 @@ pub(crate) fn create_main_window<R: Runtime>(
     #[cfg(target_os = "macos")]
     {
         toolbar::set_integrated_toolbar(&window, true);
-        hide_on_close(&window);
+        handle_window_events(&window);
     }
     window.show()?;
     Ok(window)
@@ -244,16 +246,20 @@ pub(crate) fn create_main_window<R: Runtime>(
 
 /// Hides the main window instead of closing it, as macOS applications do. The Dock icon and
 /// the single-instance handler show it again.
+///
+/// Updates the menu when the user returns to the window, for example from System Settings.
 #[cfg(target_os = "macos")]
-fn hide_on_close<R: Runtime>(window: &WebviewWindow<R>) {
+fn handle_window_events<R: Runtime>(window: &WebviewWindow<R>) {
     let handle = window.clone();
-    window.on_window_event(move |event| {
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+    window.on_window_event(move |event| match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             if let Err(error) = handle.hide() {
                 log::warn!("failed to hide the main window: {error}");
             }
         }
+        tauri::WindowEvent::Focused(true) => menu::sync_start_at_login(handle.app_handle()),
+        _ => {}
     });
 }
 

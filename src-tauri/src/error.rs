@@ -22,6 +22,9 @@ pub(crate) enum Error {
     Opener(#[from] tauri_plugin_opener::Error),
     #[error(transparent)]
     Updater(#[from] tauri_plugin_updater::Error),
+    #[cfg(target_os = "macos")]
+    #[error(transparent)]
+    LoginItem(#[from] smappservice_rs::ServiceManagementError),
 }
 
 /// Commands return errors to the page as their message. The message never contains page data.

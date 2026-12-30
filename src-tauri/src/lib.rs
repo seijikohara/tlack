@@ -5,11 +5,14 @@
 //! notifications, and on macOS a title bar that merges with the Slack top bar. See
 //! `docs/architecture.md` for the design.
 
+mod dialog;
 mod download;
 mod error;
 mod inject;
 #[cfg(test)]
 mod ipc_acl_tests;
+#[cfg(target_os = "macos")]
+mod login_item;
 mod menu;
 mod navigation;
 mod notification;
