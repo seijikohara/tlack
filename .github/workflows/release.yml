@@ -1,7 +1,8 @@
 name: Release
 
-# Publishes each new state of main as a release, with the version in src-tauri/Cargo.toml. Installed
-# copies of Tlack then offer the update. See docs/release.md.
+# Publishes each new state of main as a release. The version contains the date in Japan and the
+# number of the release on that date, such as 2027.01.05-1. Installed copies of Tlack then offer the
+# update. See docs/release.md.
 on:
   push:
     branches: [main]
@@ -11,6 +12,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Two releases at the same time would select the same version.
   group: release
   cancel-in-progress: false
 
@@ -24,12 +26,13 @@ defaults:
 
 jobs:
   version:
-    name: Check the version and the signing key
+    name: Check the signing key and select the version
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      semver: ${{ steps.version.outputs.semver }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,18 +45,19 @@ jobs:
             echo "::error::Register the secret TAURI_SIGNING_PRIVATE_KEY. See docs/release.md."
             exit 1
           fi
-      - name: Read the version
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Select the version
         id: version
-        run: |
-          version="$(script/version --release)"
-          echo "version=${version}" | tee -a "${GITHUB_OUTPUT}"
+        run: bun script/version.ts release | tee -a "${GITHUB_OUTPUT}"
 
   build:
     name: Build
     needs: version
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ needs.version.outputs.version }}
+      version: ${{ needs.version.outputs.semver }}
       name: Tlack
       updater: true
     secrets:

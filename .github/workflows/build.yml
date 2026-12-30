@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: The version that the application shows, such as 0.2.0
+        description: The version in the form of Semantic Versioning, such as 2027.1.5-1
         required: true
         type: string
       name:
@@ -56,7 +56,8 @@ jobs:
             target: x86_64-unknown-linux-gnu
             rust-targets: x86_64-unknown-linux-gnu
             bundles: appimage,deb,rpm
-          # No MSI: its version format rejects a prerelease such as `-nightly.1`.
+          # No MSI: Windows Installer limits the first number of a version to 255, and a year is
+          # higher.
           - name: Windows
             os: windows-latest
             platform: windows-x64

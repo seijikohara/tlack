@@ -1,6 +1,7 @@
 [package]
 name = "tlack"
-version = "0.2.0"
+# Only for development builds. `script/version.ts` selects the version of a published build.
+version = "0.0.0"
 description = "A desktop client for Slack built with Tauri"
 authors = ["seijikohara"]
 edition = "2024"

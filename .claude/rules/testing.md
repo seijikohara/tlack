@@ -15,7 +15,7 @@ paths:
 | Rust unit tests    | `cargo test`                                                         | Pure functions: navigation and permission policies, title parsing, notification validation, settings, zoom |
 | IPC access control | `tauri::test` on the mock runtime (`src-tauri/src/ipc_acl_tests.rs`) | Which origins and windows may call which commands, with the real capabilities                              |
 | Injected script    | `bun test` with happy-dom (`src/test-setup.ts`)                      | DOM integration, the `Notification` replacement, IPC calls through `mockIPC`                               |
-| Scripts            | `bun test` with files in temporary directories                       | The license notices and the update manifest of the packages                                                |
+| Scripts            | `bun test` with files in temporary directories                       | The versions, the license notices, and the update manifest of the packages                                 |
 | Application        | Manual, on macOS                                                     | Everything that needs a real webview and Slack; see the checklist in `docs/architecture.md`                |
 
 ## Rules

@@ -77,22 +77,10 @@ jobs:
         with:
           manifest-path: src-tauri/Cargo.toml
 
-  # A merge into main publishes a release, which needs a new version.
-  release-version:
-    name: Release version
-    if: github.base_ref == 'main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: script/version --release
-
   # The rulesets require only this check, so a new job needs no change of the settings.
   result:
     name: CI
-    needs: [typescript, rust, cargo-deny, release-version]
+    needs: [typescript, rust, cargo-deny]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
