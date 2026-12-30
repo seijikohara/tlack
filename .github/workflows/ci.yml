@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # renovate: datasource=npm depName=bun
   BUN_VERSION: 1.4.5
   CARGO_TERM_COLOR: always
 

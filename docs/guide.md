@@ -5,6 +5,7 @@ For the installation, read the [README](../README.md#install).
 
 - [Sign in](#sign-in)
 - [Use the window](#use-the-window)
+- [Start Tlack at login](#start-tlack-at-login)
 - [Read the notifications](#read-the-notifications)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Update Tlack](#update-tlack)
@@ -34,6 +35,15 @@ Tlack remembers the size and the position of the window, and the size of the tex
 
 A file that you download goes to your download folder.
 If the folder already contains a file with the same name, Tlack adds a number to the name.
+
+## Start Tlack at login
+
+On macOS, Tlack can start when you log in.
+Select **Tlack > Start at Login**. A check mark shows that the function is on.
+To turn it off, select the command again.
+
+While the function is on, the System Settings list Tlack in the login items.
+If you remove Tlack there, the check mark disappears.
 
 ## Read the notifications
 

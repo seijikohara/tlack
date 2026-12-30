@@ -3,10 +3,18 @@
 //! The web client handles its own keyboard shortcuts. The menu adds what a browser would
 //! otherwise provide: reload, zoom, and history navigation.
 
+#[cfg(target_os = "macos")]
+use tauri::menu::CheckMenuItem;
 use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Runtime};
+#[cfg(target_os = "macos")]
+use tauri_plugin_dialog::MessageDialogKind;
 use tauri_plugin_opener::OpenerExt;
 
+#[cfg(target_os = "macos")]
+use crate::dialog;
+#[cfg(target_os = "macos")]
+use crate::login_item;
 use crate::settings::SettingsStore;
 use crate::updater;
 use crate::window;
@@ -15,6 +23,8 @@ use crate::zoom::Zoom;
 /// Identifiers of the custom menu items.
 mod id {
     pub(super) const CHECK_FOR_UPDATES: &str = "check-for-updates";
+    #[cfg(target_os = "macos")]
+    pub(super) const START_AT_LOGIN: &str = "start-at-login";
     pub(super) const RELOAD: &str = "reload";
     pub(super) const ACTUAL_SIZE: &str = "actual-size";
     pub(super) const ZOOM_IN: &str = "zoom-in";
@@ -38,6 +48,10 @@ mod accelerator {
     pub(super) const DEVTOOLS: &str = "Alt+CmdOrCtrl+I";
 }
 
+/// Text of the menu item that starts the application at login, and title of its error dialog.
+#[cfg(target_os = "macos")]
+const START_AT_LOGIN_TEXT: &str = "Start at Login";
+
 /// Project page that the Help menu opens.
 const PROJECT_URL: &str = "https://github.com/seijikohara/tlack";
 
@@ -46,6 +60,11 @@ const HISTORY_BACK_SCRIPT: &str = "history.back();";
 
 /// Script that navigates forward in the page history.
 const HISTORY_FORWARD_SCRIPT: &str = "history.forward();";
+
+/// Menu item that starts the application at login. The application state keeps it, so that its
+/// check mark can follow the login item.
+#[cfg(target_os = "macos")]
+struct StartAtLoginItem<R: Runtime>(CheckMenuItem<R>);
 
 /// A change of the zoom factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +88,8 @@ impl ZoomChange {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
     CheckForUpdates,
+    #[cfg(target_os = "macos")]
+    ToggleStartAtLogin,
     Reload,
     Zoom(ZoomChange),
     Eval(&'static str),
@@ -81,6 +102,8 @@ enum MenuAction {
 fn action_for(menu_id: &str) -> Option<MenuAction> {
     Some(match menu_id {
         id::CHECK_FOR_UPDATES => MenuAction::CheckForUpdates,
+        #[cfg(target_os = "macos")]
+        id::START_AT_LOGIN => MenuAction::ToggleStartAtLogin,
         id::RELOAD => MenuAction::Reload,
         id::ACTUAL_SIZE => MenuAction::Zoom(ZoomChange::Reset),
         id::ZOOM_IN => MenuAction::Zoom(ZoomChange::In),
@@ -107,6 +130,17 @@ fn item<R: Runtime>(
 fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     let check_for_updates = item(app, id::CHECK_FOR_UPDATES, "Check for Updates…", None)?;
     #[cfg(target_os = "macos")]
+    let start_at_login = CheckMenuItem::with_id(
+        app,
+        id::START_AT_LOGIN,
+        START_AT_LOGIN_TEXT,
+        true,
+        login_item::is_enabled(),
+        None::<&str>,
+    )?;
+    #[cfg(target_os = "macos")]
+    app.manage(StartAtLoginItem(start_at_login.clone()));
+    #[cfg(target_os = "macos")]
     let submenu = Submenu::with_items(
         app,
         crate::APP_NAME,
@@ -114,6 +148,7 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         &[
             &PredefinedMenuItem::about(app, None, None)?,
             &check_for_updates,
+            &start_at_login,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, None)?,
             &PredefinedMenuItem::separator(app)?,
@@ -249,6 +284,33 @@ pub(crate) fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R
     )
 }
 
+/// Shows the current state of the login item in the menu. The user can change it in System Settings,
+/// and a click on the menu item changes the check mark even if the login item stays the same.
+#[cfg(target_os = "macos")]
+pub(crate) fn sync_start_at_login<R: Runtime>(app: &AppHandle<R>) {
+    let Some(item) = app.try_state::<StartAtLoginItem<R>>() else {
+        return;
+    };
+    if let Err(error) = item.0.set_checked(login_item::is_enabled()) {
+        log::warn!("failed to update the menu item of the login item: {error}");
+    }
+}
+
+/// Turns the login item on or off, and reports a failure to the user.
+#[cfg(target_os = "macos")]
+fn toggle_start_at_login<R: Runtime>(app: &AppHandle<R>) {
+    if let Err(error) = login_item::toggle() {
+        log::warn!("failed to change the login item: {error}");
+        dialog::show_message(
+            app,
+            START_AT_LOGIN_TEXT,
+            &format!("macOS did not change the login item: {error}"),
+            MessageDialogKind::Error,
+        );
+    }
+    sync_start_at_login(app);
+}
+
 /// Applies `change` to the zoom of the main window and stores the new zoom.
 fn change_zoom<R: Runtime>(app: &AppHandle<R>, change: ZoomChange) {
     let store = app.state::<SettingsStore>();
@@ -274,6 +336,11 @@ pub(crate) fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: &MenuEven
     let result = match action {
         MenuAction::CheckForUpdates => {
             updater::check_interactively(app);
+            Ok(())
+        }
+        #[cfg(target_os = "macos")]
+        MenuAction::ToggleStartAtLogin => {
+            toggle_start_at_login(app);
             Ok(())
         }
         MenuAction::Reload => main.map_or(Ok(()), |window| window.reload()),
@@ -309,6 +376,8 @@ mod tests {
     fn custom_items_map_to_actions() {
         let cases = [
             (id::CHECK_FOR_UPDATES, MenuAction::CheckForUpdates),
+            #[cfg(target_os = "macos")]
+            (id::START_AT_LOGIN, MenuAction::ToggleStartAtLogin),
             (id::RELOAD, MenuAction::Reload),
             (id::ACTUAL_SIZE, MenuAction::Zoom(ZoomChange::Reset)),
             (id::ZOOM_IN, MenuAction::Zoom(ZoomChange::In)),

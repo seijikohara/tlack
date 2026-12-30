@@ -2,6 +2,11 @@
 
 [install]
 exact = true
+# Skip npm versions published less than 3 days (259200 seconds) ago, like the shared Renovate preset
+# (https://github.com/seijikohara/renovate-config). Renovate does not hold transitive dependencies
+# or lock file maintenance, so Bun must. A newer security fix also waits: for an urgent one, add the
+# package to `minimumReleaseAgeExcludes`.
+minimumReleaseAge = 259200
 
 [fmt]
 printWidth = 100

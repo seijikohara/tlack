@@ -112,6 +112,7 @@ If the command reports an error, delete the package and download it again.
 | Change the size of text | Press <kbd>⌘=</kbd> or <kbd>⌘-</kbd>. To return to the default, press <kbd>⌘0</kbd>. |
 | Load the page again     | Press <kbd>⌘R</kbd>                                                                  |
 | Look for a new release  | Select **Tlack > Check for Updates…**                                                |
+| Start at login on macOS | Select **Tlack > Start at Login**                                                    |
 
 On Windows and Linux, press <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. **Check for Updates…** is in the **File** menu.
 

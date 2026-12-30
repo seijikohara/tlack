@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # renovate: datasource=npm depName=bun
   BUN_VERSION: 1.4.5
 
 defaults:
