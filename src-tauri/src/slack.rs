@@ -100,6 +100,27 @@ pub(crate) fn is_client_url(url: &Url) -> bool {
         && is_under_path(url.path(), CLIENT_PATH)
 }
 
+/// Returns whether a window with the URL `current` already shows `page`, the page of a link. Every
+/// page of a workspace shows the workspace. A window without a readable URL shows no page.
+///
+/// The query and the fragment do not matter, because [`client_url_for_link`] never sets them.
+pub(crate) fn shows_page(current: Option<&Url>, page: &Url) -> bool {
+    let Some(current) = current else {
+        return false;
+    };
+    let current_path = current.path().trim_end_matches('/');
+    let page_path = page.path().trim_end_matches('/');
+    let is_workspace = page_path
+        .rsplit_once('/')
+        .is_some_and(|(parent, _)| parent == CLIENT_PATH);
+    current.origin() == page.origin()
+        && if is_workspace {
+            is_under_path(current_path, page_path)
+        } else {
+            current_path == page_path
+        }
+}
+
 /// Returns whether `url` is a Slack page that signs in to a workspace.
 pub(crate) fn is_sign_in_url(url: &Url) -> bool {
     is_slack_url(url)
@@ -234,6 +255,64 @@ mod tests {
 
             assert_eq!(target.as_str(), format!("{CLIENT_URL}/{page}"), "{link}");
             assert!(is_client_url(&target), "{link}");
+        }
+    }
+
+    #[test]
+    fn a_page_is_shown_when_the_window_already_has_it() {
+        const TEAM: &str = "https://app.slack.com/client/T0123ABCD";
+        const CHANNEL: &str = "https://app.slack.com/client/T0123ABCD/C123ABC456";
+        let cases = [
+            // The same page.
+            (Some(CHANNEL), CHANNEL, true),
+            (
+                Some("https://app.slack.com/client/T0123ABCD/C123ABC456/"),
+                CHANNEL,
+                true,
+            ),
+            (
+                Some("https://app.slack.com/client/T0123ABCD/C123ABC456?cdn_fallback=1#top"),
+                CHANNEL,
+                true,
+            ),
+            // Every page of a workspace shows the workspace.
+            (Some(TEAM), TEAM, true),
+            (Some(CHANNEL), TEAM, true),
+            // Other pages.
+            (
+                Some("https://app.slack.com/client/T0123ABCD/C456ABC123"),
+                CHANNEL,
+                false,
+            ),
+            (
+                Some("https://app.slack.com/client/T0123ABCD/C123ABC456/thread/C1-1"),
+                CHANNEL,
+                false,
+            ),
+            (Some(TEAM), CHANNEL, false),
+            (
+                Some("https://app.slack.com/client/T0123ABCDE/C123ABC456"),
+                TEAM,
+                false,
+            ),
+            (Some("https://app.slack.com/client"), TEAM, false),
+            (
+                Some("https://acme.slack.com/client/T0123ABCD/C123ABC456"),
+                CHANNEL,
+                false,
+            ),
+            // A URL that the webview does not report.
+            (None, CHANNEL, false),
+            (None, TEAM, false),
+        ];
+        for (current, page, expected) in cases {
+            let current = current.map(url);
+
+            assert_eq!(
+                shows_page(current.as_ref(), &url(page)),
+                expected,
+                "{current:?} {page}"
+            );
         }
     }
 

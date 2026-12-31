@@ -111,6 +111,33 @@ pub(crate) fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
         log::warn!("failed to find the main window for a {} URL", url.scheme());
         return;
     };
+    load(&window, url);
+}
+
+/// Shows the main window with `page`, the page of a link. Loads the page only if the window shows
+/// another one, because a load discards the state of the Slack page.
+///
+/// The work runs on the main thread, because the webview reports its URL there. On Linux, links
+/// arrive on the thread of the D-Bus connection. The exit waits for the D-Bus thread, so the
+/// thread must not wait for the main thread.
+pub(crate) fn show_page<R: Runtime>(app: &AppHandle<R>, page: Url) {
+    let handle = app.clone();
+    let result = app.run_on_main_thread(move || {
+        let Some(window) = show_main_window(&handle) else {
+            log::warn!("failed to find the main window for a link");
+            return;
+        };
+        if !slack::shows_page(window.url().ok().as_ref(), &page) {
+            load(&window, &page);
+        }
+    });
+    if let Err(error) = result {
+        log::warn!("failed to schedule the page of a link: {error}");
+    }
+}
+
+/// Loads `url` in the main window `window`.
+fn load<R: Runtime>(window: &WebviewWindow<R>, url: &Url) {
     if let Err(error) = window.navigate(url.clone()) {
         log::warn!(
             "failed to load a {} URL in the main window: {error}",

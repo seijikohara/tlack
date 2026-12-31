@@ -71,7 +71,7 @@ pub(crate) fn links_in(arguments: impl IntoIterator<Item = String>) -> Vec<Url> 
         .collect()
 }
 
-/// Shows the main window, and loads the page of the first link in `links` that names one.
+/// Shows the main window with the page of the first link in `links` that names one.
 pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, links: &[Url]) {
     let Some(page) = links.iter().find_map(slack::client_url_for_link) else {
         if !links.is_empty() {
@@ -81,7 +81,7 @@ pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, links: &[Url]) {
         return;
     };
     if let Some(page) = app.state::<StartupPage>().keep(page) {
-        window::open_in_main_window(app, &page);
+        window::show_page(app, page);
     }
 }
 
@@ -96,6 +96,7 @@ mod tests {
     const CHANNEL_PAGE: &str = "https://app.slack.com/client/T0123ABCD/C123ABC456";
     const USER_LINK: &str = "slack://user?team=T0123ABCD&id=U123ABC456";
     const USER_PAGE: &str = "https://app.slack.com/client/T0123ABCD/U123ABC456";
+    const WORKSPACE_LINK: &str = "slack://open?team=T0123ABCD";
     const SIGN_IN_LINK: &str = "slack://T0123ABCD/magic-login/1234-secret";
 
     fn url(value: &str) -> Url {
@@ -109,11 +110,11 @@ mod tests {
             .unwrap()
     }
 
-    fn open_main_window(app: &App<MockRuntime>) {
+    fn open_main_window(app: &App<MockRuntime>, page: &Url) {
         WebviewWindowBuilder::new(
             app,
             window::MAIN_WINDOW_LABEL,
-            WebviewUrl::External(url(slack::CLIENT_URL)),
+            WebviewUrl::External(page.clone()),
         )
         .build()
         .unwrap();
@@ -161,7 +162,7 @@ mod tests {
     #[test]
     fn a_link_loads_its_page_in_the_running_main_window() {
         let app = build_app();
-        open_main_window(&app);
+        open_main_window(&app, &url(slack::CLIENT_URL));
         app.state::<StartupPage>().finish();
 
         open(app.handle(), &[url(SIGN_IN_LINK), url(CHANNEL_LINK)]);
@@ -171,9 +172,24 @@ mod tests {
     }
 
     #[test]
+    fn a_link_to_the_current_page_does_not_load_it_again() {
+        // A new load would remove the query.
+        let current = url(&format!("{CHANNEL_PAGE}?cdn_fallback=1"));
+        for link in [CHANNEL_LINK, WORKSPACE_LINK] {
+            let app = build_app();
+            open_main_window(&app, &current);
+            app.state::<StartupPage>().finish();
+
+            open(app.handle(), &[url(link)]);
+
+            assert_eq!(main_window_page(&app), current, "{link}");
+        }
+    }
+
+    #[test]
     fn a_link_without_a_page_keeps_the_page_of_the_main_window() {
         let app = build_app();
-        open_main_window(&app);
+        open_main_window(&app, &url(slack::CLIENT_URL));
         app.state::<StartupPage>().finish();
 
         for links in [&[url(SIGN_IN_LINK)][..], &[url("slack://open")], &[]] {

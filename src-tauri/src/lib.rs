@@ -82,7 +82,7 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> error::Result<()> {
     };
     window::create_main_window(app, zoom, page)?;
     if let Some(page) = startup.finish() {
-        window::open_in_main_window(app, &page);
+        window::show_page(app, page);
     }
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     menu::sync_open_slack_links(app);
