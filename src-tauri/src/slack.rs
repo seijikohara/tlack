@@ -100,12 +100,6 @@ pub(crate) fn is_client_url(url: &Url) -> bool {
         && is_under_path(url.path(), CLIENT_PATH)
 }
 
-/// Returns the page of the web client at `segments` below [`CLIENT_URL`]. Returns `None` if the
-/// segments lead outside the web client.
-pub(crate) fn client_page(segments: &[&str]) -> Option<Url> {
-    None
-}
-
 /// Returns whether `url` is a Slack page that signs in to a workspace.
 pub(crate) fn is_sign_in_url(url: &Url) -> bool {
     is_slack_url(url)
@@ -158,25 +152,6 @@ mod tests {
         ];
         for (value, expected) in cases {
             assert_eq!(is_client_url(&url(value)), expected, "{value}");
-        }
-    }
-
-    #[test]
-    fn client_page_appends_the_segments_to_the_client_url() {
-        assert_eq!(client_page(&["T1"]), Some(url(&format!("{CLIENT_URL}/T1"))));
-        assert_eq!(
-            client_page(&["T1", "C1"]),
-            Some(url("https://app.slack.com/client/T1/C1"))
-        );
-    }
-
-    #[test]
-    fn client_page_never_leaves_the_client() {
-        for segments in [&["..", "signout"][..], &["T1/../../signout"], &["T1", "?a#b"]] {
-            let page = client_page(segments);
-
-            assert!(page.as_ref().is_none_or(is_client_url), "{page:?}");
-            assert!(page.is_none_or(|page| page.query().is_none() && page.fragment().is_none()));
         }
     }
 
