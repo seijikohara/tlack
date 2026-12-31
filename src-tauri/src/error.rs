@@ -25,6 +25,16 @@ pub(crate) enum Error {
     #[cfg(target_os = "macos")]
     #[error(transparent)]
     LoginItem(#[from] smappservice_rs::ServiceManagementError),
+    /// Tlack returns the `slack://` links only to the official Slack app.
+    #[cfg(target_os = "macos")]
+    #[error("the Slack app is not installed. Install it, and select the command again.")]
+    SlackAppMissing,
+    #[cfg(target_os = "macos")]
+    #[error("macOS rejected the change.")]
+    LinkHandlerRejected,
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
+    LinkHandler(#[from] tauri_plugin_deep_link::Error),
 }
 
 /// Commands return errors to the page as their message. The message never contains page data.

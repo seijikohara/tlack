@@ -12,6 +12,8 @@ mod error;
 mod inject;
 #[cfg(test)]
 mod ipc_acl_tests;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod link_handler;
 #[cfg(target_os = "macos")]
 mod login_item;
 mod menu;
@@ -20,6 +22,7 @@ mod notification;
 mod permissions;
 mod settings;
 mod slack;
+mod slack_link;
 mod title;
 #[cfg(target_os = "macos")]
 mod toolbar;
@@ -82,6 +85,8 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> error::Result<()> {
     if let Some(page) = startup.finish() {
         window::open_in_main_window(app, &page);
     }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    menu::sync_open_slack_links(app);
     updater::check_on_startup(app);
     Ok(())
 }
@@ -147,6 +152,9 @@ pub fn run() {
         .menu(menu::build_menu)
         .on_menu_event(|app, event| menu::handle_menu_event(app, &event))
         .setup(|app| Ok(setup(app.handle())?));
+    // Without a configuration, the plugin registers nothing until the user asks for it.
+    #[cfg(target_os = "linux")]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
     let app = register_commands(builder)
         .build(tauri::generate_context!())
         .expect("failed to start Tlack");

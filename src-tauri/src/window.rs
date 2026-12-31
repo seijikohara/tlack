@@ -255,7 +255,10 @@ fn handle_window_events<R: Runtime>(window: &WebviewWindow<R>) {
                 log::warn!("failed to hide the main window: {error}");
             }
         }
-        tauri::WindowEvent::Focused(true) => menu::sync_start_at_login(handle.app_handle()),
+        tauri::WindowEvent::Focused(true) => {
+            menu::sync_start_at_login(handle.app_handle());
+            menu::sync_open_slack_links(handle.app_handle());
+        }
         _ => {}
     });
 }

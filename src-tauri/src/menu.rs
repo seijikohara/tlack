@@ -4,15 +4,19 @@
 //! otherwise provide: reload, zoom, and history navigation.
 
 #[cfg(target_os = "macos")]
-use tauri::menu::{AboutMetadata, CheckMenuItem};
+use tauri::menu::AboutMetadata;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use tauri::menu::CheckMenuItem;
 use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Runtime};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use tauri_plugin_dialog::MessageDialogKind;
 use tauri_plugin_opener::OpenerExt;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::dialog;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::link_handler::{self, LinkHandler, SystemLinkHandler};
 #[cfg(target_os = "macos")]
 use crate::login_item;
 use crate::settings::SettingsStore;
@@ -27,6 +31,8 @@ mod id {
     pub(super) const CHECK_FOR_UPDATES: &str = "check-for-updates";
     #[cfg(target_os = "macos")]
     pub(super) const START_AT_LOGIN: &str = "start-at-login";
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(super) const OPEN_SLACK_LINKS: &str = "open-slack-links";
     pub(super) const RELOAD: &str = "reload";
     pub(super) const ACTUAL_SIZE: &str = "actual-size";
     pub(super) const ZOOM_IN: &str = "zoom-in";
@@ -54,6 +60,10 @@ mod accelerator {
 #[cfg(target_os = "macos")]
 const START_AT_LOGIN_TEXT: &str = "Start at Login";
 
+/// Text of the menu item that makes Tlack open `slack://` links, and title of its error dialog.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+const OPEN_SLACK_LINKS_TEXT: &str = "Open Slack Links in Tlack";
+
 /// Project page that the Help menu opens.
 const PROJECT_URL: &str = "https://github.com/seijikohara/tlack";
 
@@ -67,6 +77,11 @@ const HISTORY_FORWARD_SCRIPT: &str = "history.forward();";
 /// check mark can follow the login item.
 #[cfg(target_os = "macos")]
 struct StartAtLoginItem<R: Runtime>(CheckMenuItem<R>);
+
+/// Menu item that makes Tlack open `slack://` links. The application state keeps it, so that its
+/// check mark can follow the setting of the system.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+struct OpenSlackLinksItem<R: Runtime>(CheckMenuItem<R>);
 
 /// A change of the zoom factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,6 +107,8 @@ enum MenuAction {
     CheckForUpdates,
     #[cfg(target_os = "macos")]
     ToggleStartAtLogin,
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    ToggleSlackLinks,
     Reload,
     Zoom(ZoomChange),
     Eval(&'static str),
@@ -106,6 +123,8 @@ fn action_for(menu_id: &str) -> Option<MenuAction> {
         id::CHECK_FOR_UPDATES => MenuAction::CheckForUpdates,
         #[cfg(target_os = "macos")]
         id::START_AT_LOGIN => MenuAction::ToggleStartAtLogin,
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        id::OPEN_SLACK_LINKS => MenuAction::ToggleSlackLinks,
         id::RELOAD => MenuAction::Reload,
         id::ACTUAL_SIZE => MenuAction::Zoom(ZoomChange::Reset),
         id::ZOOM_IN => MenuAction::Zoom(ZoomChange::In),
@@ -153,6 +172,19 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     )?;
     #[cfg(target_os = "macos")]
     app.manage(StartAtLoginItem(start_at_login.clone()));
+    // `sync_open_slack_links` sets the check mark, because Tauri builds the menu before the plugin
+    // that reads the setting on Linux.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    let open_slack_links = CheckMenuItem::with_id(
+        app,
+        id::OPEN_SLACK_LINKS,
+        OPEN_SLACK_LINKS_TEXT,
+        true,
+        false,
+        None::<&str>,
+    )?;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    app.manage(OpenSlackLinksItem(open_slack_links.clone()));
     #[cfg(target_os = "macos")]
     let submenu = Submenu::with_items(
         app,
@@ -162,6 +194,7 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
             &PredefinedMenuItem::about(app, None, Some(about_metadata(app)))?,
             &check_for_updates,
             &start_at_login,
+            &open_slack_links,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, None)?,
             &PredefinedMenuItem::separator(app)?,
@@ -179,6 +212,8 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         true,
         &[
             &check_for_updates,
+            #[cfg(target_os = "linux")]
+            &open_slack_links,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::quit(app, None)?,
         ],
@@ -324,6 +359,52 @@ fn toggle_start_at_login<R: Runtime>(app: &AppHandle<R>) {
     sync_start_at_login(app);
 }
 
+/// Returns the setting of the system for `slack://` links.
+#[cfg(target_os = "macos")]
+const fn system_link_handler<R: Runtime>(_app: &AppHandle<R>) -> SystemLinkHandler {
+    SystemLinkHandler
+}
+
+/// Returns the setting of the system for `slack://` links.
+#[cfg(target_os = "linux")]
+const fn system_link_handler<R: Runtime>(app: &AppHandle<R>) -> SystemLinkHandler<'_, R> {
+    SystemLinkHandler(app)
+}
+
+/// Shows in the menu whether the system opens `slack://` links with Tlack. Another application can
+/// change it, and a click on the menu item changes the check mark even if the change fails.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) fn sync_open_slack_links<R: Runtime>(app: &AppHandle<R>) {
+    let Some(item) = app.try_state::<OpenSlackLinksItem<R>>() else {
+        return;
+    };
+    if let Err(error) = item.0.set_checked(system_link_handler(app).is_tlack()) {
+        log::warn!("failed to update the menu item of the Slack links: {error}");
+    }
+}
+
+/// Makes Tlack open `slack://` links or returns them to the Slack app, and reports a failure to
+/// the user.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn toggle_slack_links<R: Runtime>(app: &AppHandle<R>) {
+    let report_app = app.clone();
+    link_handler::toggle(
+        &system_link_handler(app),
+        Box::new(move |result| {
+            if let Err(error) = result {
+                log::warn!("failed to change the application for Slack links: {error}");
+                dialog::show_message(
+                    &report_app,
+                    OPEN_SLACK_LINKS_TEXT,
+                    &format!("The app that opens Slack links did not change: {error}"),
+                    MessageDialogKind::Error,
+                );
+            }
+            sync_open_slack_links(&report_app);
+        }),
+    );
+}
+
 /// Applies `change` to the zoom of the main window and stores the new zoom.
 fn change_zoom<R: Runtime>(app: &AppHandle<R>, change: ZoomChange) {
     let store = app.state::<SettingsStore>();
@@ -354,6 +435,11 @@ pub(crate) fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: &MenuEven
         #[cfg(target_os = "macos")]
         MenuAction::ToggleStartAtLogin => {
             toggle_start_at_login(app);
+            Ok(())
+        }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        MenuAction::ToggleSlackLinks => {
+            toggle_slack_links(app);
             Ok(())
         }
         MenuAction::Reload => main.map_or(Ok(()), |window| window.reload()),
@@ -391,6 +477,8 @@ mod tests {
             (id::CHECK_FOR_UPDATES, MenuAction::CheckForUpdates),
             #[cfg(target_os = "macos")]
             (id::START_AT_LOGIN, MenuAction::ToggleStartAtLogin),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            (id::OPEN_SLACK_LINKS, MenuAction::ToggleSlackLinks),
             (id::RELOAD, MenuAction::Reload),
             (id::ACTUAL_SIZE, MenuAction::Zoom(ZoomChange::Reset)),
             (id::ZOOM_IN, MenuAction::Zoom(ZoomChange::In)),

@@ -1,8 +1,8 @@
 //! `slack://` links that other applications open.
 //!
-//! macOS sends the links as an event. Linux and Windows start the application with the link as an
-//! argument. A link is untrusted input: `slack.rs` decides which page it names, and the log never
-//! contains a link, because a link that signs in contains a token.
+//! macOS sends the links as an event. Linux starts the application with the link as an argument. A
+//! link is untrusted input: `slack.rs` decides which page it names, and the log never contains a
+//! link, because a link that signs in contains a token.
 
 use std::sync::{Mutex, PoisonError};
 
