@@ -13,7 +13,10 @@
       <string>Slack link</string>
       <key>CFBundleTypeRole</key>
       <string>Viewer</string>
-      <!-- Asks macOS to prefer the official Slack app. Apple documents the rank for file types only. -->
+      <!-- On macOS 26.7.5, a declaration with the rank Alternate does not outrank a declaration
+           without a rank, such as the declaration of the official Slack app. The installation of
+           Tlack therefore does not change the default app. Apple documents the rank for file types
+           only. -->
       <key>LSHandlerRank</key>
       <string>Alternate</string>
       <key>CFBundleURLSchemes</key>
