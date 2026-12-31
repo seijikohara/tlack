@@ -22,7 +22,6 @@ mod notification;
 mod permissions;
 mod settings;
 mod slack;
-mod slack_link;
 mod title;
 #[cfg(target_os = "macos")]
 mod toolbar;
