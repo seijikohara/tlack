@@ -55,6 +55,12 @@ For a change that affects the window or the Slack page, follow the [manual verif
 
 The [architecture](docs/architecture.md) explains the modules, the security model, and the details that depend on Slack.
 
+## Dependencies
+
+- **Versions:** Keep each crate at its latest version. In the folder `src-tauri`, the command `cargo update --dry-run --verbose` lists the crates with a newer version.
+- **Older versions:** If another crate needs an older version, write the reason above the entry in `src-tauri/Cargo.toml`.
+- **Unused crates:** Remove each crate and each feature that the code does not use.
+
 ## Branches
 
 | Branch    | Content                                            | Effect of each new commit                      |
