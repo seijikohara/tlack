@@ -3,6 +3,7 @@
 //! Tlack changes the application only after a click on the menu item, so that it does not take the
 //! links from the official Slack app on its own. The system keeps the choice, and the user can change it elsewhere.
 //! Tlack therefore reads it when it needs it, and never stores it in its own settings.
+//! On Linux, the startup repeats an earlier choice of Tlack, because the path of Tlack can change.
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::DesktopEntry as SystemLinkHandler;
@@ -35,6 +36,17 @@ pub(crate) fn toggle(handler: &impl LinkHandler, report: Report) {
     if handler.is_tlack() {
         handler.release(report);
     } else {
+        handler.select_tlack(report);
+    }
+}
+
+/// Registers Tlack again if Tlack opens `slack://` links, so that the system starts it from its
+/// current path. An `AppImage` can move between two launches.
+///
+/// Changes nothing if the user did not select Tlack before.
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn refresh(handler: &impl LinkHandler, report: Report) {
+    if handler.is_tlack() {
         handler.select_tlack(report);
     }
 }
@@ -246,6 +258,27 @@ mod tests {
 
             assert_eq!(*handler.changes.borrow(), [expected]);
             assert_eq!(results.iter().collect::<Vec<_>>(), [succeeds]);
+        }
+    }
+
+    #[test]
+    fn a_refresh_registers_tlack_again_only_after_the_user_selected_it() {
+        let cases = [
+            (true, true, &[Change::SelectTlack][..], &[true][..]),
+            (true, false, &[Change::SelectTlack], &[false]),
+            (false, true, &[], &[]),
+        ];
+        for (is_tlack, succeeds, changes, reports) in cases {
+            let handler = FakeHandler::new(is_tlack, succeeds);
+            let (sender, results) = mpsc::channel();
+
+            refresh(
+                &handler,
+                Box::new(move |result| sender.send(result.is_ok()).unwrap()),
+            );
+
+            assert_eq!(*handler.changes.borrow(), changes);
+            assert_eq!(results.iter().collect::<Vec<_>>(), reports);
         }
     }
 

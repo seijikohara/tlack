@@ -84,8 +84,10 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> error::Result<()> {
     if let Some(page) = startup.finish() {
         window::show_page(app, Some(page));
     }
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     menu::sync_open_slack_links(app);
+    #[cfg(target_os = "linux")]
+    menu::refresh_open_slack_links(app);
     updater::check_on_startup(app);
     Ok(())
 }

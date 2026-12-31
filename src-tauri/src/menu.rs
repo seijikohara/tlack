@@ -387,6 +387,24 @@ pub(crate) fn sync_open_slack_links<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
+/// Registers the current path of Tlack for `slack://` links if the user selected Tlack before, and
+/// shows the state in the menu.
+#[cfg(target_os = "linux")]
+pub(crate) fn refresh_open_slack_links<R: Runtime>(app: &AppHandle<R>) {
+    let handler_app = app.clone();
+    link_handler::access(move || {
+        link_handler::refresh(
+            &system_link_handler(&handler_app),
+            Box::new(|result| {
+                if let Err(error) = result {
+                    log::warn!("failed to register Tlack for Slack links again: {error}");
+                }
+            }),
+        );
+    });
+    sync_open_slack_links(app);
+}
+
 /// Makes Tlack open `slack://` links or returns them to the Slack app, and reports a failure to
 /// the user.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
