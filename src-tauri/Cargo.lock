@@ -4040,7 +4040,7 @@ dependencies = [
 
 [[package]]
 name = "tlack"
-version = "0.2.0"
+version = "0.0.0"
 dependencies = [
  "log",
  "objc2",

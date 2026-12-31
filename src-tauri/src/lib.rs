@@ -24,6 +24,7 @@ mod title;
 mod toolbar;
 mod updater;
 mod user_agent;
+mod version;
 mod window;
 mod zoom;
 

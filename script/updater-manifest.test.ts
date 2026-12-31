@@ -5,7 +5,8 @@ import { join } from "node:path";
 import configuration from "../src-tauri/tauri.conf.json";
 import { createManifest, keyId, manifestOfDirectory, readSignatures } from "./updater-manifest.ts";
 
-const BASE_URL = "https://github.com/seijikohara/tlack/releases/download/v0.2.0";
+const VERSION = "2027.01.05-1";
+const BASE_URL = `https://github.com/seijikohara/tlack/releases/download/v${VERSION}`;
 
 /** Encodes a minisign document as Tauri does: base64 of the text with a comment line. */
 function minisign(algorithm: string, id: string, length: number): string {
@@ -34,7 +35,7 @@ function signatures(files: readonly string[] = PACKAGES): Map<string, string> {
 }
 
 const OPTIONS = {
-  version: "0.2.0",
+  version: VERSION,
   baseUrl: BASE_URL,
   publicKey: PUBLIC_KEY,
   date: new Date("2027-01-02T03:04:05Z"),
@@ -67,10 +68,10 @@ describe("createManifest", () => {
     });
   });
 
-  test("contains the version, the date, and the signatures", () => {
+  test("contains the version without leading zeros, the date, and the signatures", () => {
     const manifest = createManifest({ ...OPTIONS, signatures: signatures() });
 
-    expect(manifest.version).toBe("0.2.0");
+    expect(manifest.version).toBe("2027.1.5-1");
     expect(manifest.pub_date).toBe("2027-01-02T03:04:05.000Z");
     expect(manifest.platforms["darwin-aarch64"]?.signature).toBe(SIGNATURE);
   });
@@ -110,11 +111,11 @@ describe("manifestOfDirectory", () => {
       writeFile(join(directory, `${file}.sig`), content);
     await Promise.all(PACKAGES.map((file) => write(file, minisign("ED", id, 64))));
 
-    const manifest = await manifestOfDirectory(directory, "0.2.0", BASE_URL);
+    const manifest = await manifestOfDirectory(directory, VERSION, BASE_URL);
     await write("Tlack-linux-x64.deb", SIGNATURE);
 
-    expect(manifest.version).toBe("0.2.0");
-    await expect(manifestOfDirectory(directory, "0.2.0", BASE_URL)).rejects.toThrow(
+    expect(manifest.version).toBe("2027.1.5-1");
+    await expect(manifestOfDirectory(directory, VERSION, BASE_URL)).rejects.toThrow(
       "Tlack-linux-x64.deb.sig does not belong to the public key",
     );
   });

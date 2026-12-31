@@ -47,7 +47,7 @@ For a change that affects the window or the Slack page, follow the [manual verif
 | -------------------------------- | ---------------------------------------------------------------------------- |
 | `src/`                           | The TypeScript that Tlack injects into the Slack page                        |
 | `src-tauri/`                     | The Rust app: windows, menu, notifications, downloads, settings, and updates |
-| `script/version`                 | Prints the version of a release or a nightly build                           |
+| `script/version.ts`              | Selects the version of a release or a nightly build                          |
 | `script/third-party-licenses.ts` | Collects the licenses of the dependencies for the packages                   |
 | `script/updater-manifest.ts`     | Creates `latest.json`, which installed copies read to find an update         |
 | `.github/workflows/ci.yml`       | Checks each pull request and each commit on `develop`                        |
@@ -73,18 +73,22 @@ To submit a change:
 
 ## Publish a release
 
-1. Set the new version in `src-tauri/Cargo.toml`, and run `cargo check` in `src-tauri` to update `Cargo.lock`. Merge this change into `develop`. The first release needs no such change.
-2. Test the nightly build with the [manual verification](docs/architecture.md#manual-verification).
-3. Open a pull request from `develop` to `main`:
+1. Test the nightly build with the [manual verification](docs/architecture.md#manual-verification).
+2. Open a pull request from `develop` to `main`:
 
    ```sh
-   gh pr create --base main --head develop --title "Release 0.2.0" --body ""
+   gh pr create --base main --head develop --title "Release" --body ""
    ```
 
-4. Merge the pull request with **Create a merge commit** after the check `CI` succeeds. The check fails if the version is already released.
+3. Merge the pull request with **Create a merge commit** after the check `CI` succeeds.
 
-The release workflow then builds the packages, creates the tag `v<version>`, and publishes the release.
+The release workflow then builds the packages, creates the tag, and publishes the release.
 Installed copies of Tlack offer the update at the next start.
+
+- **Format of the tag:** `vYYYY.MM.DD-N`, for example `v2027.01.05-1`.
+- **Date:** The date in Japan at the start of the workflow.
+- **Number:** `N` counts the releases of the date and starts at 1.
+
 [Releases and updates](docs/release.md) explains the details.
 
 The [Homebrew tap](https://github.com/seijikohara/homebrew-tap) looks for a new release once a day.

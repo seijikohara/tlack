@@ -43,7 +43,7 @@ See [docs/architecture.md](docs/architecture.md) for the module map and the secu
 ## Branches
 
 - `develop` is the default branch. Every push to it replaces the prerelease `nightly`.
-- `main` is the released state. Every merge into it publishes a release with the version in `src-tauri/Cargo.toml`.
+- `main` is the released state. Every merge into `main` publishes a release with a tag such as `v2027.01.05-1`. `script/version.ts` selects the version.
 - Rulesets require a pull request and the check `CI` for both branches.
 
 ## Documents

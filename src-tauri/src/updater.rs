@@ -11,6 +11,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::APP_NAME;
 use crate::dialog::{message_dialog, show_message};
 use crate::error::Result;
+use crate::version::display_version;
 
 /// Title of the update dialogs.
 const DIALOG_TITLE: &str = "Software Update";
@@ -32,6 +33,8 @@ enum Trigger {
 
 /// Returns the message that offers `update`.
 fn offer_message(current_version: &str, new_version: &str) -> String {
+    let current_version = display_version(current_version);
+    let new_version = display_version(new_version);
     format!(
         "{APP_NAME} {new_version} is available. You have {current_version}.\n\nInstall the update and restart {APP_NAME}?"
     )
@@ -39,6 +42,7 @@ fn offer_message(current_version: &str, new_version: &str) -> String {
 
 /// Returns the message that reports that no update is available.
 fn up_to_date_message(current_version: &str) -> String {
+    let current_version = display_version(current_version);
     format!("{APP_NAME} {current_version} is the latest version.")
 }
 
@@ -131,16 +135,16 @@ mod tests {
 
     #[test]
     fn offer_message_names_both_versions() {
-        let message = offer_message("0.1.0", "0.2.0");
-        assert!(message.contains("Tlack 0.2.0 is available"));
-        assert!(message.contains("You have 0.1.0"));
+        let message = offer_message("2026.12.31-2", "2027.1.5-1");
+        assert!(message.contains("Tlack 2027.01.05-1 is available"));
+        assert!(message.contains("You have 2026.12.31-2"));
     }
 
     #[test]
     fn up_to_date_message_names_the_version() {
         assert_eq!(
-            up_to_date_message("0.1.0"),
-            "Tlack 0.1.0 is the latest version."
+            up_to_date_message("2027.1.5-1"),
+            "Tlack 2027.01.05-1 is the latest version."
         );
     }
 }
