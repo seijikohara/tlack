@@ -14,6 +14,7 @@ use crate::menu;
 use crate::navigation::{self, NavigationDecision, NewWindowDecision};
 use crate::notification::Notifier;
 use crate::permissions;
+use crate::settings::SettingsStore;
 use crate::slack;
 use crate::title;
 #[cfg(target_os = "macos")]
@@ -114,25 +115,48 @@ pub(crate) fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
     load(&window, url);
 }
 
-/// Shows the main window with `page`, the page of a link. Loads the page only if the window shows
-/// another one, because a load discards the state of the Slack page.
+/// Shows the main window with `page`, the page of a link, or with its current page. Loads `page`
+/// only if the window shows another one, because a load discards the state of the Slack page.
+///
+/// Opens the main window again if the user closed it. On Linux, a pop-up window keeps the
+/// application running after the main window closed.
 ///
 /// The work runs on the main thread, because the webview reports its URL there. On Linux, links
 /// arrive on the thread of the D-Bus connection. The exit waits for the D-Bus thread, so the
 /// thread must not wait for the main thread.
-pub(crate) fn show_page<R: Runtime>(app: &AppHandle<R>, page: Url) {
+pub(crate) fn show_page<R: Runtime>(app: &AppHandle<R>, page: Option<Url>) {
     let handle = app.clone();
     let result = app.run_on_main_thread(move || {
         let Some(window) = show_main_window(&handle) else {
-            log::warn!("failed to find the main window for a link");
+            reopen_main_window(&handle, page);
             return;
         };
-        if !slack::shows_page(window.url().ok().as_ref(), &page) {
+        if let Some(page) = page
+            && !slack::shows_page(window.url().ok().as_ref(), &page)
+        {
             load(&window, &page);
         }
     });
     if let Err(error) = result {
         log::warn!("failed to schedule the page of a link: {error}");
+    }
+}
+
+/// Creates the main window again with `page`, or with the start page of Slack.
+///
+/// Does nothing on Windows: the creation of a window in an event handler can stop the application
+/// there, and the second launch arrives in an event handler.
+fn reopen_main_window<R: Runtime>(app: &AppHandle<R>, page: Option<Url>) {
+    if cfg!(target_os = "windows") {
+        log::warn!("failed to find the main window for a second launch");
+        return;
+    }
+    let zoom = app.state::<SettingsStore>().get().zoom();
+    let result = page
+        .map_or_else(|| slack::CLIENT_URL.parse().map_err(Into::into), Ok)
+        .and_then(|page| create_main_window(app, zoom, page));
+    if let Err(error) = result {
+        log::warn!("failed to open the main window again: {error}");
     }
 }
 

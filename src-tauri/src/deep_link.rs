@@ -43,6 +43,14 @@ impl StartupPage {
         }
     }
 
+    /// Returns whether the startup created the main window.
+    fn is_finished(&self) -> bool {
+        matches!(
+            *self.0.lock().unwrap_or_else(PoisonError::into_inner),
+            Startup::Finished
+        )
+    }
+
     /// Takes the page that the main window opens with.
     pub(crate) fn take(&self) -> Option<Url> {
         match &mut *self.0.lock().unwrap_or_else(PoisonError::into_inner) {
@@ -71,17 +79,22 @@ pub(crate) fn links_in(arguments: impl IntoIterator<Item = String>) -> Vec<Url> 
         .collect()
 }
 
-/// Shows the main window with the page of the first link in `links` that names one.
+/// Shows the main window with the page of the first link in `links` that names one. Without such a
+/// link, the main window keeps its page.
 pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, links: &[Url]) {
+    let startup = app.state::<StartupPage>();
     let Some(page) = links.iter().find_map(slack::client_url_for_link) else {
         if !links.is_empty() {
             log::info!("showing the main window for a link that names no page");
         }
-        window::show_main_window(app);
+        // The startup shows the main window itself.
+        if startup.is_finished() {
+            window::show_page(app, None);
+        }
         return;
     };
-    if let Some(page) = app.state::<StartupPage>().keep(page) {
-        window::show_page(app, page);
+    if let Some(page) = startup.keep(page) {
+        window::show_page(app, Some(page));
     }
 }
 
@@ -197,6 +210,39 @@ mod tests {
 
             assert_eq!(main_window_page(&app), url(slack::CLIENT_URL));
         }
+    }
+
+    /// Windows receives no links, and Tlack does not open the main window again there.
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn a_link_opens_the_main_window_again_after_the_user_closed_it() {
+        use crate::settings::{SETTINGS_FILE_NAME, SettingsStore};
+
+        let cases = [
+            (CHANNEL_LINK, CHANNEL_PAGE),
+            (SIGN_IN_LINK, slack::CLIENT_URL),
+        ];
+        for (link, page) in cases {
+            let settings = tempfile::tempdir().unwrap();
+            let app = build_app();
+            app.manage(SettingsStore::load(
+                settings.path().join(SETTINGS_FILE_NAME),
+            ));
+            app.state::<StartupPage>().finish();
+
+            open(app.handle(), &[url(link)]);
+
+            assert_eq!(main_window_page(&app), url(page), "{link}");
+        }
+    }
+
+    #[test]
+    fn a_link_without_a_page_during_the_startup_opens_no_window() {
+        let app = build_app();
+
+        open(app.handle(), &[url(SIGN_IN_LINK)]);
+
+        assert!(app.webview_windows().is_empty());
     }
 
     #[test]
