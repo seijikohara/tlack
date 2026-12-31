@@ -5,7 +5,7 @@ version = "0.0.0"
 description = "A desktop client for Slack built with Tauri"
 authors = ["seijikohara"]
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.101"
 license = "MIT"
 repository = "https://github.com/seijikohara/tlack"
 publish = false
@@ -34,19 +34,33 @@ tauri-plugin-window-state = "2.5.1"
 thiserror = "2.0.21"
 url = "2.5.9"
 
-# AppKit bindings for the title bar toolbar (`src/toolbar.rs`), at the versions that tao uses.
+# AppKit bindings for the title bar toolbar (`src/toolbar.rs`) and the application that opens
+# `slack://` links (`src/link_handler.rs`), at the versions that tao uses.
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
+  "block2",
   "NSResponder",
   "NSToolbar",
   "NSView",
   "NSWindow",
+  "NSWorkspace",
 ] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSBundle",
+  "NSError",
+  "NSString",
+  "NSURL",
+] }
 # Safe bindings for the login item (`src/login_item.rs`), because this crate denies unsafe code.
 smappservice-rs = "0.1.3"
+
+# Registers the handler of `slack://` links (`src/link_handler.rs`). The plugin cannot do it on macOS.
+[target.'cfg(target_os = "linux")'.dependencies]
+tauri-plugin-deep-link = "2.6.3"
 
 [dev-dependencies]
 tauri = { version = "2.13.1", features = ["test"] }

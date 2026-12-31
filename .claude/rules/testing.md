@@ -24,6 +24,6 @@ paths:
 - Name a test after the behavior it checks: `other_origins_may_not_notify`, `"marks a top bar that Slack renders later"`.
 - Arrange, act, and assert in that order, separated by blank lines.
 - Prefer table-driven tests for policies.
-- Inject what a test cannot control instead of mocking modules: the notification sink in Rust, the element measurement in `title-bar.ts`.
+- Inject what a test cannot control instead of mocking modules: the notification sink and the handler of `slack://` links in Rust, the element measurement in `title-bar.ts`.
 - Keep line and function coverage of every TypeScript file at 90 % or more (`bunfig.toml`). `bun test` always measures coverage (`coverage = true`), so a file below the threshold fails the run locally as in CI.
 - WebDriver does not support macOS, so there are no end-to-end tests. Verify the application manually before a release.
