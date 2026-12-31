@@ -31,6 +31,7 @@ Everything else runs in Rust without IPC:
 - Zoom, reload, history navigation, and the login item come from the menu.
 - The updater checks, downloads, and installs in Rust.
 - Links and pop-ups go through `on_navigation` and `on_new_window`.
+- `slack://` links of other applications arrive as a system event or as an argument. See [Slack links](#slack-links).
 
 `src-tauri/src/ipc_acl_tests.rs` tests the capability against the real configuration on the mock runtime.
 
@@ -44,7 +45,9 @@ Everything else runs in Rust without IPC:
 | `window.rs`              | Main window, pop-up windows, title bar style switching, hide on close (macOS) |
 | `toolbar.rs`             | Empty toolbar that centers the traffic lights in the Slack top bar (macOS)    |
 | `navigation.rs`          | Navigation and new window policies (pure functions)                           |
-| `slack.rs`               | Slack URLs and hosts                                                          |
+| `slack.rs`               | Slack URLs and hosts, and the page that a `slack://` link names               |
+| `deep_link.rs`           | Receives `slack://` links and opens their page in the main window             |
+| `link_handler.rs`        | Application that the system opens `slack://` links with (macOS and Linux)     |
 | `inject.rs`              | Initialization script: configuration prelude and the bundle                   |
 | `notification.rs`        | `notify` command, validation, native notifications, click routing             |
 | `download.rs`            | Download destinations and the finished notification                           |
@@ -91,6 +94,28 @@ Native identifiers are independent of page identifiers. A new page load forgets 
 
 WKWebView has no web Notification API, so the replacement is necessary on macOS. It also replaces `ServiceWorkerRegistration.prototype.showNotification` and the `notifications` permission query.
 
+## Slack links
+
+Other applications open `slack://` links, whose [forms Slack documents](https://docs.slack.dev/interactivity/deep-linking). A link is untrusted input.
+
+1. `deep_link.rs` receives the link. macOS sends `RunEvent::Opened`. Linux starts Tlack with the link as an argument, and the single-instance plugin sends the argument to a running Tlack.
+2. `client_url_for_link` in `slack.rs` accepts only the documented forms and identifiers of uppercase letters and digits. It builds the page URL from the identifiers and checks that the URL is a page of the web client.
+3. The main window loads the page. A link that names no page only shows the window.
+
+- **Start:** macOS can send a link before the setup creates the main window. `StartupPage` keeps the page until the window exists.
+- **Log:** The log never contains a link, because a link that signs in contains a token.
+- **Links in the Slack page:** `navigation.rs` denies `slack://` navigations of the page itself.
+
+`link_handler.rs` changes the application for the links only after a click on the menu item. The tests replace the setting of the system.
+
+| System  | Declaration                                                                                                           | Change by the menu item                                                                                            |
+| ------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| macOS   | `CFBundleURLTypes` in `Info.plist` with the rank `Alternate`, so that the official Slack app stays the preferred one  | `NSWorkspace` sets the default application to Tlack or to the official Slack app                                   |
+| Linux   | None in the packages                                                                                                  | The deep-link plugin writes a desktop entry of the user and selects it with `xdg-mime`, or removes Tlack from both |
+| Windows | None. The registry holds one command for each scheme and user, so Tlack would overwrite the command of the Slack app. | None                                                                                                               |
+
+Do not add the scheme to `plugins.deep-link` in `tauri.conf.json`: the Windows installer would then register Tlack without a question to the user.
+
 ## Request gate
 
 After the start, and after a pause, Slack sends about ten API requests at the same moment over a new HTTP/2 connection.
@@ -120,6 +145,7 @@ These measurements come from one Mac on macOS 26. Safari had the same problem th
 | File drops           | The native drag-and-drop handler is disabled so that drops reach Slack                                                                                         | `window.rs`     |
 | API requests         | `XMLHttpRequest` to hosts below `.slack.com`                                                                                                                   | `slack-dom.ts`  |
 | Pop-ups              | `window.open` with a size opens an in-app window that keeps `window.opener`                                                                                    | `navigation.rs` |
+| Pages of links       | `/client/<team>/<channel, person, or app>` and `/client/<team>/unified-files/file/<file>`, from the routes in the public script of the web client              | `slack.rs`      |
 | Sign-in pages        | `/ssb`, `/signin`, `/workspace-signin`, `/get-started` on `slack.com` open in the main window when Slack requests a new window, such as for adding a workspace | `slack.rs`      |
 
 ## Manual verification
@@ -141,3 +167,5 @@ WebDriver does not support macOS, so a person verifies these items on macOS befo
 13. Dropping a file on a conversation uploads it.
 14. **Tlack > Check for Updates…** reports the latest version in a sheet on the main window, also after **Window > Close Window**. A build without the version of a published build offers the last release instead.
 15. **Tlack > Start at Login** adds Tlack to the login items of System Settings, and Tlack starts at the next login. After you remove Tlack there and return to the window, the command has no check mark.
+16. **Tlack > Open Slack Links in Tlack** shows a check mark. `open 'slack://channel?team=<team>&id=<channel>'` in a terminal then shows the channel, both while Tlack runs and after you quit it. The forms `user`, `file`, and `app` show the direct message, the file, and the conversation with the app.
+17. A second click on the command removes the check mark, and the same link opens the official Slack app. Without a click on the command, a new installation of Tlack leaves the links with the official Slack app.

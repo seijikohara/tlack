@@ -6,6 +6,7 @@ For the installation, read the [README](../README.md#install).
 - [Sign in](#sign-in)
 - [Use the window](#use-the-window)
 - [Start Tlack at login](#start-tlack-at-login)
+- [Open Slack links in Tlack](#open-slack-links-in-tlack)
 - [Read the notifications](#read-the-notifications)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Update Tlack](#update-tlack)
@@ -44,6 +45,34 @@ To turn it off, select the command again.
 
 While the function is on, the System Settings list Tlack in the login items.
 If you remove Tlack there, the check mark disappears.
+
+## Open Slack links in Tlack
+
+Other apps and web pages can contain links that start with `slack://`.
+On macOS and Linux, Tlack can open them in its window.
+
+| Goal                              | Action on macOS                                            | Action on Linux                                                          |
+| --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Open the links in Tlack           | Select **Tlack > Open Slack Links in Tlack**               | Select **File > Open Slack Links in Tlack**                              |
+| Return the links to the Slack app | Select the command again. The Slack app must be installed. | Select the command again. The system then selects another installed app. |
+| Remove Tlack                      | Return the links first, and then remove the app            | Return the links first, and then remove the package                      |
+
+A check mark shows that Tlack opens the links.
+Tlack does not change the app for the links until you select the command.
+
+The form of a link selects the page:
+
+| Link                                            | Page                           |
+| ----------------------------------------------- | ------------------------------ |
+| `slack://open?team=<workspace>`                 | The workspace                  |
+| `slack://channel?team=<workspace>&id=<channel>` | The channel                    |
+| `slack://user?team=<workspace>&id=<person>`     | The direct message             |
+| `slack://file?team=<workspace>&id=<file>`       | The file                       |
+| `slack://app?team=<workspace>&id=<app>`         | The conversation with the app  |
+| All other links, such as `slack://open`         | The current page of the window |
+
+- **Identifiers:** A link must contain the identifiers of Slack, such as `T0123ABCD`. Slack does not support names in links.
+- **Sign-in links:** Tlack does not sign you in with a link. Enter your workspace in the window instead.
 
 ## Read the notifications
 

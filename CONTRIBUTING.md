@@ -43,17 +43,17 @@ For a change that affects the window or the Slack page, follow the [manual verif
 
 ## Source code
 
-| Path                             | Content                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| `src/`                           | The TypeScript that Tlack injects into the Slack page                        |
-| `src-tauri/`                     | The Rust app: windows, menu, notifications, downloads, settings, and updates |
-| `script/version.ts`              | Selects the version of a release or a nightly build                          |
-| `script/third-party-licenses.ts` | Collects the licenses of the dependencies for the packages                   |
-| `script/updater-manifest.ts`     | Creates `latest.json`, which installed copies read to find an update         |
-| `.github/workflows/ci.yml`       | Checks each pull request and each commit on `develop`                        |
-| `.github/workflows/build.yml`    | Builds the packages for the next two workflows                               |
-| `.github/workflows/nightly.yml`  | Replaces the nightly build                                                   |
-| `.github/workflows/release.yml`  | Publishes a release                                                          |
+| Path                             | Content                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `src/`                           | The TypeScript that Tlack injects into the Slack page                               |
+| `src-tauri/`                     | The Rust app: windows, menu, notifications, links, downloads, settings, and updates |
+| `script/version.ts`              | Selects the version of a release or a nightly build                                 |
+| `script/third-party-licenses.ts` | Collects the licenses of the dependencies for the packages                          |
+| `script/updater-manifest.ts`     | Creates `latest.json`, which installed copies read to find an update                |
+| `.github/workflows/ci.yml`       | Checks each pull request and each commit on `develop`                               |
+| `.github/workflows/build.yml`    | Builds the packages for the next two workflows                                      |
+| `.github/workflows/nightly.yml`  | Replaces the nightly build                                                          |
+| `.github/workflows/release.yml`  | Publishes a release                                                                 |
 
 The [architecture](docs/architecture.md) explains the modules, the security model, and the details that depend on Slack.
 

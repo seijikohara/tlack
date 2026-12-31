@@ -21,7 +21,7 @@ It shows the Slack web client in the webview of your system instead of a bundled
 - **Unread count:** The Dock icon shows the number of unread items.
 - **One title bar:** On macOS, the window controls sit inside the Slack top bar, as in the official app.
 - **Downloads:** Files go to your download folder. A notification shows the finished file.
-- **Links:** Web links open in your default browser.
+- **Links:** Web links open in your default browser. On macOS and Linux, Tlack can open the `slack://` links of other apps.
 - **Automatic updates:** Tlack offers each new release and checks its signature before the installation.
 
 Tlack is an independent project.
@@ -113,6 +113,7 @@ If the command reports an error, delete the package and download it again.
 | Load the page again     | Press <kbd>⌘R</kbd>                                                                  |
 | Look for a new release  | Select **Tlack > Check for Updates…**                                                |
 | Start at login on macOS | Select **Tlack > Start at Login**                                                    |
+| Open `slack://` links   | Select **Tlack > Open Slack Links in Tlack**. On Linux, open the **File** menu.      |
 
 On Windows and Linux, press <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. **Check for Updates…** is in the **File** menu.
 
@@ -122,7 +123,7 @@ The [user guide](docs/guide.md) explains the notifications, the updates, all key
 
 - **Huddles:** Slack supports huddles only in Chrome and Firefox, not in the webviews of macOS and Linux.
 - **Managed devices:** An organization can require a managed device for the sign-in. Such a rule can block Tlack while Safari works. The [user guide](docs/guide.md#the-sign-in-fails-with-error-53003) explains the reason and what an administrator can change.
-- **Links to the Slack app:** Tlack does not open `slack://` links.
+- **Slack links on Windows:** Tlack does not open `slack://` links on Windows, because it cannot return them to the Slack app afterwards.
 - **Title bar on Windows and Linux:** Tlack uses the standard title bar there.
 - **Changes by Slack:** Slack can change its web client at any time. If the top bar changes, you can no longer move the window by it until you update Tlack.
 
