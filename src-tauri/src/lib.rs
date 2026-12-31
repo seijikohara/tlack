@@ -5,6 +5,7 @@
 //! notifications, and on macOS a title bar that merges with the Slack top bar. See
 //! `docs/architecture.md` for the design.
 
+mod deep_link;
 mod dialog;
 mod download;
 mod error;
@@ -34,6 +35,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_plugin_window_state::StateFlags;
 
+use crate::deep_link::StartupPage;
 use crate::download::Downloads;
 use crate::notification::{Notifier, PluginSink};
 use crate::settings::{SETTINGS_FILE_NAME, SettingsStore};
@@ -66,17 +68,35 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> error::Result<()> {
     let zoom = settings.get().zoom();
     app.manage(settings);
     notification::listen_for_clicks(app)?;
-    window::create_main_window(app, zoom)?;
+    let links =
+        deep_link::links_in(std::env::args_os().filter_map(|argument| argument.into_string().ok()));
+    if !links.is_empty() {
+        deep_link::open(app, &links);
+    }
+    let startup = app.state::<StartupPage>();
+    let page = match startup.take() {
+        Some(page) => page,
+        None => slack::CLIENT_URL.parse()?,
+    };
+    window::create_main_window(app, zoom, page)?;
+    if let Some(page) = startup.finish() {
+        window::open_in_main_window(app, &page);
+    }
     updater::check_on_startup(app);
     Ok(())
 }
 
 /// Handles events of the running application: a click on the Dock icon shows the main window
-/// after the user closed (hid) it. Other platforms need no event handling.
+/// after the user closed (hid) it, and macOS sends the `slack://` links of other applications.
+/// Other platforms need no event handling.
 #[cfg(target_os = "macos")]
 fn handle_run_event<R: Runtime>(app: &AppHandle<R>, event: &tauri::RunEvent) {
-    if let tauri::RunEvent::Reopen { .. } = event {
-        window::show_main_window(app);
+    match event {
+        tauri::RunEvent::Reopen { .. } => {
+            window::show_main_window(app);
+        }
+        tauri::RunEvent::Opened { urls } => deep_link::open(app, urls),
+        _ => {}
     }
 }
 
@@ -92,10 +112,10 @@ fn handle_run_event<R: Runtime>(app: &AppHandle<R>, event: &tauri::RunEvent) {
 )]
 pub fn run() {
     // The single-instance plugin must be the first plugin: a second launch exits before the
-    // other plugins start.
+    // other plugins start. It sends its arguments, which can contain a `slack://` link.
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            window::show_main_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            deep_link::open(app, &deep_link::links_in(args));
         }))
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -122,6 +142,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // macOS can deliver a link before `setup`, so the state must exist before it.
+        .manage(StartupPage::default())
         .menu(menu::build_menu)
         .on_menu_event(|app, event| menu::handle_menu_event(app, &event))
         .setup(|app| Ok(setup(app.handle())?));

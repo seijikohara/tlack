@@ -20,6 +20,75 @@ const SIGN_IN_PATHS: &[&str] = &["/ssb", "/signin", "/workspace-signin", "/get-s
 
 const HTTPS: &str = "https";
 
+/// Scheme of the links that open a page in a Slack client.
+pub(crate) const LINK_SCHEME: &str = "slack";
+
+/// First letters of the identifiers of workspaces and Enterprise organizations.
+const TEAM_PREFIXES: &[u8] = b"TE";
+
+/// First letters of the identifiers of channels, private channels, and direct messages.
+const CHANNEL_PREFIXES: &[u8] = b"CGD";
+
+/// First letters of the identifiers of people.
+const USER_PREFIXES: &[u8] = b"UW";
+
+/// First letter of the identifiers of files.
+const FILE_PREFIXES: &[u8] = b"F";
+
+/// First letter of the identifiers of apps.
+const APP_PREFIXES: &[u8] = b"A";
+
+/// Longest identifier in characters that a link may contain. The limit keeps oversized input out
+/// of the page URL.
+const MAX_ID_LENGTH: usize = 32;
+
+/// Returns the page of the web client that a `slack://` link names. Links come from other
+/// applications and web pages, so only the forms that Slack documents name a page:
+/// <https://docs.slack.dev/interactivity/deep-linking>.
+///
+/// `slack://open` without a workspace names no page, because the main window always shows the
+/// client.
+pub(crate) fn client_url_for_link(link: &Url) -> Option<Url> {
+    if link.scheme() != LINK_SCHEME || !matches!(link.path(), "" | "/") {
+        return None;
+    }
+    let team = link_id(link, "team", TEAM_PREFIXES)?;
+    let id = |prefixes| link_id(link, "id", prefixes);
+    let page = match link.host_str()? {
+        "open" => team,
+        "channel" => format!("{team}/{}", id(CHANNEL_PREFIXES)?),
+        "user" => format!("{team}/{}", id(USER_PREFIXES)?),
+        "file" => format!("{team}/unified-files/file/{}", id(FILE_PREFIXES)?),
+        "app" => format!("{team}/{}", id(APP_PREFIXES)?),
+        _ => return None,
+    };
+    let url = format!("{CLIENT_URL}/{page}").parse().ok()?;
+    is_client_url(&url).then_some(url)
+}
+
+/// Returns the query parameter `name` of `link` if it occurs once and is an identifier that
+/// starts with one of `prefixes`.
+fn link_id(link: &Url, name: &str, prefixes: &[u8]) -> Option<String> {
+    let mut values = link
+        .query_pairs()
+        .filter_map(|(key, value)| (key == name).then_some(value));
+    let id = values.next()?;
+    (values.next().is_none() && is_id(&id, prefixes)).then(|| id.into_owned())
+}
+
+/// Returns whether `value` is a Slack identifier: one of `prefixes`, and then uppercase letters
+/// and digits.
+fn is_id(value: &str, prefixes: &[u8]) -> bool {
+    value.len() <= MAX_ID_LENGTH
+        && value.as_bytes().split_first().is_some_and(|(first, rest)| {
+            prefixes.contains(first)
+                && !rest.is_empty()
+                && rest
+                    .iter()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+        })
+}
+
 /// Returns whether `url` shows the Slack web client, the only page with the Slack top bar.
 pub(crate) fn is_client_url(url: &Url) -> bool {
     url.scheme() == HTTPS
@@ -115,6 +184,103 @@ mod tests {
         ];
         for (value, expected) in cases {
             assert_eq!(is_sign_in_url(&url(value)), expected, "{value}");
+        }
+    }
+
+    #[test]
+    fn documented_links_name_a_page_of_the_client() {
+        let cases = [
+            ("slack://open?team=T12345", "T12345"),
+            ("slack://open?team=E0123ABCD", "E0123ABCD"),
+            (
+                "slack://channel?team=T0123ABCD&id=C123ABC456",
+                "T0123ABCD/C123ABC456",
+            ),
+            (
+                "slack://channel?id=G123ABC456&team=T0123ABCD",
+                "T0123ABCD/G123ABC456",
+            ),
+            (
+                "slack://channel/?team=T0123ABCD&id=D123ABC456",
+                "T0123ABCD/D123ABC456",
+            ),
+            (
+                "slack://user?team=T0123ABCD&id=U123ABC456",
+                "T0123ABCD/U123ABC456",
+            ),
+            (
+                "slack://user?team=T0123ABCD&id=W123ABC456",
+                "T0123ABCD/W123ABC456",
+            ),
+            (
+                "slack://file?team=T0123ABCD&id=F123ABC456",
+                "T0123ABCD/unified-files/file/F123ABC456",
+            ),
+            (
+                "slack://app?team=T0123ABCD&id=A123ABC456",
+                "T0123ABCD/A123ABC456",
+            ),
+            (
+                "slack://app?team=T0123ABCD&id=A123ABC456&tab=home",
+                "T0123ABCD/A123ABC456",
+            ),
+        ];
+        for (link, page) in cases {
+            let target = client_url_for_link(&url(link)).unwrap_or_else(|| panic!("{link}"));
+
+            assert_eq!(target.as_str(), format!("{CLIENT_URL}/{page}"), "{link}");
+            assert!(is_client_url(&target), "{link}");
+        }
+    }
+
+    #[test]
+    fn other_links_name_no_page() {
+        let long_id = format!(
+            "slack://channel?team=T0123ABCD&id=C{}",
+            "1".repeat(MAX_ID_LENGTH)
+        );
+        let cases = [
+            // The window already shows the client, so the link needs no page.
+            "slack://open",
+            // Links that sign in contain a token.
+            "slack://T0123ABCD/magic-login/1234-secret",
+            "slack://magic-login?team=T0123ABCD&id=C123ABC456",
+            "slack://share-file?team=T0123ABCD&id=F123ABC456",
+            "slack://channel/magic-login?team=T0123ABCD&id=C123ABC456",
+            "slack:channel?team=T0123ABCD&id=C123ABC456",
+            "slack://channel",
+            "slack://channel?team=T0123ABCD",
+            "slack://channel?id=C123ABC456",
+            "slack://app?id=A123ABC456",
+            // Identifiers of another kind.
+            "slack://channel?team=T0123ABCD&id=U123ABC456",
+            "slack://channel?team=C123ABC456&id=C123ABC456",
+            "slack://user?team=T0123ABCD&id=C123ABC456",
+            "slack://file?team=T0123ABCD&id=A123ABC456",
+            "slack://app?team=T0123ABCD&id=F123ABC456",
+            // Values that are not identifiers.
+            "slack://open?team=",
+            "slack://open?team=T",
+            "slack://open?team=acme",
+            "slack://open?team=T0123abcd",
+            "slack://channel?team=T0123ABCD&id=C123/../../signin",
+            "slack://channel?team=T0123ABCD&id=C123%2F..%2F..%2Fsignin",
+            "slack://channel?team=T0123ABCD&id=C123%3Fredir%3Dx",
+            "slack://channel?team=T0123ABCD&id=C123%23x",
+            "slack://channel?team=T0123ABCD&id=C123%0A",
+            "slack://channel?team=T0123ABCD&id=C123ABC\u{ff14}",
+            "slack://channel?team=T0123ABCD&id=@evil.example",
+            &long_id,
+            // Ambiguous links.
+            "slack://open?team=T0123ABCD&team=T0456ABCD",
+            "slack://channel?team=T0123ABCD&id=C123ABC456&id=C456ABC123",
+            // Other schemes.
+            "https://channel?team=T0123ABCD&id=C123ABC456",
+            "https://app.slack.com/client/T0123ABCD",
+            "file:///channel?team=T0123ABCD&id=C123ABC456",
+        ];
+        for link in cases {
+            assert_eq!(client_url_for_link(&url(link)), None, "{link}");
         }
     }
 }

@@ -106,7 +106,7 @@ fn handle_new_window<R: Runtime>(
 }
 
 /// Shows the main window and loads `url` in it.
-fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
+pub(crate) fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
     let Some(window) = show_main_window(app) else {
         log::warn!("failed to find the main window for a {} URL", url.scheme());
         return;
@@ -191,36 +191,33 @@ fn handle_page_load<R: Runtime>(window: &WebviewWindow<R>, url: &Url, event: Pag
     let _ = url;
 }
 
-/// Creates the main window and loads the Slack client.
+/// Creates the main window and loads `page`, which is a page of the Slack client.
 pub(crate) fn create_main_window<R: Runtime>(
     app: &AppHandle<R>,
     zoom: Zoom,
+    page: Url,
 ) -> Result<WebviewWindow<R>> {
     let os = TargetOs::current();
     let script = inject::initialization_script(&InjectConfig::for_os(os, TRAFFIC_LIGHT_INSET))?;
     let navigation_app = app.clone();
     let new_window_app = app.clone();
-    let mut builder = WebviewWindowBuilder::new(
-        app,
-        MAIN_WINDOW_LABEL,
-        WebviewUrl::External(slack::CLIENT_URL.parse()?),
-    )
-    .title(WINDOW_TITLE)
-    .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
-    .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
-    // The window-state plugin restores the size and position while the window is hidden.
-    .visible(false)
-    // Slack handles file drops itself; the native handler would swallow them.
-    .disable_drag_drop_handler()
-    .initialization_script(script)
-    .on_navigation(move |url| handle_navigation(&navigation_app, url))
-    .on_new_window(move |url, features| handle_new_window(&new_window_app, &url, features))
-    .on_document_title_changed(|window, title| title::handle_title_changed(&window, &title))
-    .on_page_load(|window, payload| handle_page_load(&window, payload.url(), payload.event()))
-    .on_download(|webview, event| download::handle_download(&webview, event))
-    .on_permission_request(|webview, kind| {
-        permissions::decide_permission(webview.url().ok().as_ref(), kind)
-    });
+    let mut builder = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::External(page))
+        .title(WINDOW_TITLE)
+        .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
+        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
+        // The window-state plugin restores the size and position while the window is hidden.
+        .visible(false)
+        // Slack handles file drops itself; the native handler would swallow them.
+        .disable_drag_drop_handler()
+        .initialization_script(script)
+        .on_navigation(move |url| handle_navigation(&navigation_app, url))
+        .on_new_window(move |url, features| handle_new_window(&new_window_app, &url, features))
+        .on_document_title_changed(|window, title| title::handle_title_changed(&window, &title))
+        .on_page_load(|window, payload| handle_page_load(&window, payload.url(), payload.event()))
+        .on_download(|webview, event| download::handle_download(&webview, event))
+        .on_permission_request(|webview, kind| {
+            permissions::decide_permission(webview.url().ok().as_ref(), kind)
+        });
     if let Some(user_agent) = user_agent_for(os) {
         builder = builder.user_agent(user_agent);
     }
