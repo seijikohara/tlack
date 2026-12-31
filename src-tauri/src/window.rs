@@ -9,7 +9,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::download;
 use crate::error::Result;
 use crate::inject::{self, InjectConfig};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::menu;
 use crate::navigation::{self, NavigationDecision, NewWindowDecision};
 use crate::notification::Notifier;
@@ -286,31 +286,40 @@ pub(crate) fn create_main_window<R: Runtime>(
     #[cfg(target_os = "macos")]
     {
         toolbar::set_integrated_toolbar(&window, true);
-        handle_window_events(&window);
+        hide_on_close(&window);
     }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    sync_menu_on_focus(&window);
     window.show()?;
     Ok(window)
 }
 
 /// Hides the main window instead of closing it, as macOS applications do. The Dock icon and
 /// the single-instance handler show it again.
-///
-/// Updates the menu when the user returns to the window, for example from System Settings.
 #[cfg(target_os = "macos")]
-fn handle_window_events<R: Runtime>(window: &WebviewWindow<R>) {
+fn hide_on_close<R: Runtime>(window: &WebviewWindow<R>) {
     let handle = window.clone();
-    window.on_window_event(move |event| match event {
-        tauri::WindowEvent::CloseRequested { api, .. } => {
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             if let Err(error) = handle.hide() {
                 log::warn!("failed to hide the main window: {error}");
             }
         }
-        tauri::WindowEvent::Focused(true) => {
-            menu::sync_start_at_login(handle.app_handle());
-            menu::sync_open_slack_links(handle.app_handle());
+    });
+}
+
+/// Updates the menu when the user returns to the window, for example from the settings of the
+/// system.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn sync_menu_on_focus<R: Runtime>(window: &WebviewWindow<R>) {
+    let app = window.app_handle().clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Focused(true)) {
+            #[cfg(target_os = "macos")]
+            menu::sync_start_at_login(&app);
+            menu::sync_open_slack_links(&app);
         }
-        _ => {}
     });
 }
 

@@ -375,34 +375,41 @@ const fn system_link_handler<R: Runtime>(app: &AppHandle<R>) -> SystemLinkHandle
 /// change it, and a click on the menu item changes the check mark even if the change fails.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn sync_open_slack_links<R: Runtime>(app: &AppHandle<R>) {
-    let Some(item) = app.try_state::<OpenSlackLinksItem<R>>() else {
-        return;
-    };
-    if let Err(error) = item.0.set_checked(system_link_handler(app).is_tlack()) {
-        log::warn!("failed to update the menu item of the Slack links: {error}");
-    }
+    let app = app.clone();
+    link_handler::access(move || {
+        let Some(item) = app.try_state::<OpenSlackLinksItem<R>>() else {
+            return;
+        };
+        // Tauri changes the menu item on the main thread.
+        if let Err(error) = item.0.set_checked(system_link_handler(&app).is_tlack()) {
+            log::warn!("failed to update the menu item of the Slack links: {error}");
+        }
+    });
 }
 
 /// Makes Tlack open `slack://` links or returns them to the Slack app, and reports a failure to
 /// the user.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn toggle_slack_links<R: Runtime>(app: &AppHandle<R>) {
-    let report_app = app.clone();
-    link_handler::toggle(
-        &system_link_handler(app),
-        Box::new(move |result| {
-            if let Err(error) = result {
-                log::warn!("failed to change the application for Slack links: {error}");
-                dialog::show_message(
-                    &report_app,
-                    OPEN_SLACK_LINKS_TEXT,
-                    &format!("The app that opens Slack links did not change: {error}"),
-                    MessageDialogKind::Error,
-                );
-            }
-            sync_open_slack_links(&report_app);
-        }),
-    );
+    let app = app.clone();
+    link_handler::access(move || {
+        let report_app = app.clone();
+        link_handler::toggle(
+            &system_link_handler(&app),
+            Box::new(move |result| {
+                if let Err(error) = result {
+                    log::warn!("failed to change the application for Slack links: {error}");
+                    dialog::show_message(
+                        &report_app,
+                        OPEN_SLACK_LINKS_TEXT,
+                        &format!("The app that opens Slack links did not change: {error}"),
+                        MessageDialogKind::Error,
+                    );
+                }
+                sync_open_slack_links(&report_app);
+            }),
+        );
+    });
 }
 
 /// Applies `change` to the zoom of the main window and stores the new zoom.

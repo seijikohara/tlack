@@ -9,6 +9,9 @@ pub(crate) use linux::DesktopEntry as SystemLinkHandler;
 #[cfg(target_os = "macos")]
 pub(crate) use macos::Workspace as SystemLinkHandler;
 
+#[cfg(any(target_os = "linux", test))]
+use std::sync::{Mutex, PoisonError};
+
 use crate::error::Result;
 
 /// Receives the result of a change. macOS reports it later and on another thread.
@@ -34,6 +37,31 @@ pub(crate) fn toggle(handler: &impl LinkHandler, report: Report) {
     } else {
         handler.select_tlack(report);
     }
+}
+
+/// Runs `work`, which reads or changes the application for `slack://` links. macOS answers without
+/// a delay, so `work` runs on the calling thread.
+#[cfg(target_os = "macos")]
+pub(crate) fn access(work: impl FnOnce() + Send + 'static) {
+    work();
+}
+
+/// Runs `work`, which reads or changes the application for `slack://` links. Each access starts
+/// `xdg-mime`, which would block the main thread.
+#[cfg(target_os = "linux")]
+pub(crate) fn access(work: impl FnOnce() + Send + 'static) {
+    run_in_background(work);
+}
+
+/// Runs `work` outside the main thread. Only one `work` runs at a time, so that the menu never
+/// shows an older state after a newer one.
+#[cfg(any(target_os = "linux", test))]
+fn run_in_background(work: impl FnOnce() + Send + 'static) {
+    static RUNNING: Mutex<()> = Mutex::new(());
+    tauri::async_runtime::spawn_blocking(move || {
+        let _running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        work();
+    });
 }
 
 #[cfg(target_os = "macos")]
@@ -142,7 +170,10 @@ mod linux {
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-    use std::sync::mpsc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
+    use std::thread;
+    use std::time::Duration;
 
     use super::*;
 
@@ -216,6 +247,33 @@ mod tests {
             assert_eq!(*handler.changes.borrow(), [expected]);
             assert_eq!(results.iter().collect::<Vec<_>>(), [succeeds]);
         }
+    }
+
+    #[test]
+    fn background_work_runs_one_at_a_time_outside_the_calling_thread() {
+        const WORK_COUNT: usize = 8;
+        let caller = thread::current().id();
+        let is_busy = Arc::new(AtomicBool::new(false));
+        let (sender, results) = mpsc::channel();
+
+        for _ in 0..WORK_COUNT {
+            let is_busy = Arc::clone(&is_busy);
+            let sender = sender.clone();
+            run_in_background(move || {
+                let overlaps = is_busy.swap(true, Ordering::SeqCst);
+                thread::sleep(Duration::from_millis(2));
+                is_busy.store(false, Ordering::SeqCst);
+                sender
+                    .send((overlaps, thread::current().id() == caller))
+                    .unwrap();
+            });
+        }
+        drop(sender);
+
+        assert_eq!(
+            results.iter().collect::<Vec<_>>(),
+            [(false, false); WORK_COUNT]
+        );
     }
 
     #[test]
