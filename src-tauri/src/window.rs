@@ -9,11 +9,12 @@ use tauri_plugin_opener::OpenerExt;
 use crate::download;
 use crate::error::Result;
 use crate::inject::{self, InjectConfig};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::menu;
 use crate::navigation::{self, NavigationDecision, NewWindowDecision};
 use crate::notification::Notifier;
 use crate::permissions;
+use crate::settings::SettingsStore;
 use crate::slack;
 use crate::title;
 #[cfg(target_os = "macos")]
@@ -106,11 +107,61 @@ fn handle_new_window<R: Runtime>(
 }
 
 /// Shows the main window and loads `url` in it.
-fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
+pub(crate) fn open_in_main_window<R: Runtime>(app: &AppHandle<R>, url: &Url) {
     let Some(window) = show_main_window(app) else {
         log::warn!("failed to find the main window for a {} URL", url.scheme());
         return;
     };
+    load(&window, url);
+}
+
+/// Shows the main window with `page`, the page of a link, or with its current page. Loads `page`
+/// only if the window shows another one, because a load discards the state of the Slack page.
+///
+/// Opens the main window again if the user closed it. On Linux, a pop-up window keeps the
+/// application running after the main window closed.
+///
+/// The work runs on the main thread, because the webview reports its URL there. On Linux, links
+/// arrive on the thread of the D-Bus connection. The exit waits for the D-Bus thread, so the
+/// thread must not wait for the main thread.
+pub(crate) fn show_page<R: Runtime>(app: &AppHandle<R>, page: Option<Url>) {
+    let handle = app.clone();
+    let result = app.run_on_main_thread(move || {
+        let Some(window) = show_main_window(&handle) else {
+            reopen_main_window(&handle, page);
+            return;
+        };
+        if let Some(page) = page
+            && !slack::shows_page(window.url().ok().as_ref(), &page)
+        {
+            load(&window, &page);
+        }
+    });
+    if let Err(error) = result {
+        log::warn!("failed to schedule the page of a link: {error}");
+    }
+}
+
+/// Creates the main window again with `page`, or with the start page of Slack.
+///
+/// Does nothing on Windows: the creation of a window in an event handler can stop the application
+/// there, and the second launch arrives in an event handler.
+fn reopen_main_window<R: Runtime>(app: &AppHandle<R>, page: Option<Url>) {
+    if cfg!(target_os = "windows") {
+        log::warn!("failed to find the main window for a second launch");
+        return;
+    }
+    let zoom = app.state::<SettingsStore>().get().zoom();
+    let result = page
+        .map_or_else(|| slack::CLIENT_URL.parse().map_err(Into::into), Ok)
+        .and_then(|page| create_main_window(app, zoom, page));
+    if let Err(error) = result {
+        log::warn!("failed to open the main window again: {error}");
+    }
+}
+
+/// Loads `url` in the main window `window`.
+fn load<R: Runtime>(window: &WebviewWindow<R>, url: &Url) {
     if let Err(error) = window.navigate(url.clone()) {
         log::warn!(
             "failed to load a {} URL in the main window: {error}",
@@ -191,36 +242,33 @@ fn handle_page_load<R: Runtime>(window: &WebviewWindow<R>, url: &Url, event: Pag
     let _ = url;
 }
 
-/// Creates the main window and loads the Slack client.
+/// Creates the main window and loads `page`, which is a page of the Slack client.
 pub(crate) fn create_main_window<R: Runtime>(
     app: &AppHandle<R>,
     zoom: Zoom,
+    page: Url,
 ) -> Result<WebviewWindow<R>> {
     let os = TargetOs::current();
     let script = inject::initialization_script(&InjectConfig::for_os(os, TRAFFIC_LIGHT_INSET))?;
     let navigation_app = app.clone();
     let new_window_app = app.clone();
-    let mut builder = WebviewWindowBuilder::new(
-        app,
-        MAIN_WINDOW_LABEL,
-        WebviewUrl::External(slack::CLIENT_URL.parse()?),
-    )
-    .title(WINDOW_TITLE)
-    .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
-    .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
-    // The window-state plugin restores the size and position while the window is hidden.
-    .visible(false)
-    // Slack handles file drops itself; the native handler would swallow them.
-    .disable_drag_drop_handler()
-    .initialization_script(script)
-    .on_navigation(move |url| handle_navigation(&navigation_app, url))
-    .on_new_window(move |url, features| handle_new_window(&new_window_app, &url, features))
-    .on_document_title_changed(|window, title| title::handle_title_changed(&window, &title))
-    .on_page_load(|window, payload| handle_page_load(&window, payload.url(), payload.event()))
-    .on_download(|webview, event| download::handle_download(&webview, event))
-    .on_permission_request(|webview, kind| {
-        permissions::decide_permission(webview.url().ok().as_ref(), kind)
-    });
+    let mut builder = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::External(page))
+        .title(WINDOW_TITLE)
+        .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
+        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
+        // The window-state plugin restores the size and position while the window is hidden.
+        .visible(false)
+        // Slack handles file drops itself; the native handler would swallow them.
+        .disable_drag_drop_handler()
+        .initialization_script(script)
+        .on_navigation(move |url| handle_navigation(&navigation_app, url))
+        .on_new_window(move |url, features| handle_new_window(&new_window_app, &url, features))
+        .on_document_title_changed(|window, title| title::handle_title_changed(&window, &title))
+        .on_page_load(|window, payload| handle_page_load(&window, payload.url(), payload.event()))
+        .on_download(|webview, event| download::handle_download(&webview, event))
+        .on_permission_request(|webview, kind| {
+            permissions::decide_permission(webview.url().ok().as_ref(), kind)
+        });
     if let Some(user_agent) = user_agent_for(os) {
         builder = builder.user_agent(user_agent);
     }
@@ -238,28 +286,40 @@ pub(crate) fn create_main_window<R: Runtime>(
     #[cfg(target_os = "macos")]
     {
         toolbar::set_integrated_toolbar(&window, true);
-        handle_window_events(&window);
+        hide_on_close(&window);
     }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    sync_menu_on_focus(&window);
     window.show()?;
     Ok(window)
 }
 
 /// Hides the main window instead of closing it, as macOS applications do. The Dock icon and
 /// the single-instance handler show it again.
-///
-/// Updates the menu when the user returns to the window, for example from System Settings.
 #[cfg(target_os = "macos")]
-fn handle_window_events<R: Runtime>(window: &WebviewWindow<R>) {
+fn hide_on_close<R: Runtime>(window: &WebviewWindow<R>) {
     let handle = window.clone();
-    window.on_window_event(move |event| match event {
-        tauri::WindowEvent::CloseRequested { api, .. } => {
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             if let Err(error) = handle.hide() {
                 log::warn!("failed to hide the main window: {error}");
             }
         }
-        tauri::WindowEvent::Focused(true) => menu::sync_start_at_login(handle.app_handle()),
-        _ => {}
+    });
+}
+
+/// Updates the menu when the user returns to the window, for example from the settings of the
+/// system.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn sync_menu_on_focus<R: Runtime>(window: &WebviewWindow<R>) {
+    let app = window.app_handle().clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Focused(true)) {
+            #[cfg(target_os = "macos")]
+            menu::sync_start_at_login(&app);
+            menu::sync_open_slack_links(&app);
+        }
     });
 }
 

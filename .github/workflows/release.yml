@@ -107,7 +107,7 @@ jobs:
           cat > notes.md <<NOTES
           For the installation steps, read the
           [README](${GITHUB_SERVER_URL}/${GH_REPO}#install).
-          Installed copies of Tlack offer this update at the next start.
+          Installed copies of Tlack offer the update at the next start.
           NOTES
           options=(--target "${GITHUB_SHA}" --title "Tlack ${VERSION}" --latest
             --notes-file notes.md)
