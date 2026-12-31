@@ -13,7 +13,7 @@
       <string>Slack link</string>
       <key>CFBundleTypeRole</key>
       <string>Viewer</string>
-      <!-- The official Slack app declares no rank, so macOS prefers it to an alternate handler. -->
+      <!-- Asks macOS to prefer the official Slack app. Apple documents the rank for file types only. -->
       <key>LSHandlerRank</key>
       <string>Alternate</string>
       <key>CFBundleURLSchemes</key>

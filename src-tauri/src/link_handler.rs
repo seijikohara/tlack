@@ -1,7 +1,7 @@
 //! Application that the system opens `slack://` links with.
 //!
-//! Tlack never takes the links from the official Slack app on its own: only a click on the menu
-//! item changes the application. The system keeps the choice, and the user can change it elsewhere.
+//! Tlack changes the application only after a click on the menu item, so that it does not take the
+//! links from the official Slack app on its own. The system keeps the choice, and the user can change it elsewhere.
 //! Tlack therefore reads it when it needs it, and never stores it in its own settings.
 
 #[cfg(target_os = "linux")]

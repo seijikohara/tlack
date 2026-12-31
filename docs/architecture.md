@@ -108,11 +108,11 @@ Other applications open `slack://` links, whose [forms Slack documents](https://
 
 `link_handler.rs` changes the application for the links only after a click on the menu item. The tests replace the setting of the system.
 
-| System  | Declaration                                                                                                           | Change by the menu item                                                                                            |
-| ------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| macOS   | `CFBundleURLTypes` in `Info.plist` with the rank `Alternate`, so that the official Slack app stays the preferred one  | `NSWorkspace` sets the default application to Tlack or to the official Slack app                                   |
-| Linux   | None in the packages                                                                                                  | The deep-link plugin writes a desktop entry of the user and selects it with `xdg-mime`, or removes Tlack from both |
-| Windows | None. The registry holds one command for each scheme and user, so Tlack would overwrite the command of the Slack app. | None                                                                                                               |
+| System  | Declaration                                                                                                                                                    | Change by the menu item                                                                                            |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| macOS   | `CFBundleURLTypes` in `Info.plist` with the rank `Alternate`, which asks macOS to prefer the official Slack app. Apple documents the rank for file types only. | `NSWorkspace` sets the default application to Tlack or to the official Slack app                                   |
+| Linux   | None in the packages                                                                                                                                           | The deep-link plugin writes a desktop entry of the user and selects it with `xdg-mime`, or removes Tlack from both |
+| Windows | None. The registry holds one command for each scheme and user, so Tlack would overwrite the command of the Slack app.                                          | None                                                                                                               |
 
 Do not add the scheme to `plugins.deep-link` in `tauri.conf.json`: the Windows installer would then register Tlack without a question to the user.
 
