@@ -4,7 +4,7 @@
 //! otherwise provide: reload, zoom, and history navigation.
 
 #[cfg(target_os = "macos")]
-use tauri::menu::CheckMenuItem;
+use tauri::menu::{AboutMetadata, CheckMenuItem};
 use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Runtime};
 #[cfg(target_os = "macos")]
@@ -17,6 +17,8 @@ use crate::dialog;
 use crate::login_item;
 use crate::settings::SettingsStore;
 use crate::updater;
+#[cfg(target_os = "macos")]
+use crate::version::display_version;
 use crate::window;
 use crate::zoom::Zoom;
 
@@ -126,6 +128,17 @@ fn item<R: Runtime>(
     MenuItem::with_id(app, menu_id, text, true, shortcut)
 }
 
+/// Returns the version for the About panel, which reads everything else from the bundle.
+#[cfg(target_os = "macos")]
+fn about_metadata<R: Runtime>(app: &AppHandle<R>) -> AboutMetadata<'static> {
+    AboutMetadata {
+        version: Some(display_version(&app.package_info().version.to_string())),
+        // Without this value, the panel repeats the version of the bundle in parentheses.
+        short_version: Some(String::new()),
+        ..AboutMetadata::default()
+    }
+}
+
 /// Builds the application submenu (macOS) or the File submenu (Windows and Linux).
 fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     let check_for_updates = item(app, id::CHECK_FOR_UPDATES, "Check for Updates…", None)?;
@@ -146,7 +159,7 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         crate::APP_NAME,
         true,
         &[
-            &PredefinedMenuItem::about(app, None, None)?,
+            &PredefinedMenuItem::about(app, None, Some(about_metadata(app)))?,
             &check_for_updates,
             &start_at_login,
             &PredefinedMenuItem::separator(app)?,

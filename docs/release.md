@@ -3,12 +3,25 @@
 This document is for maintainers of Tlack.
 It explains how the two channels work. For the steps of a release, read [CONTRIBUTING](../CONTRIBUTING.md#publish-a-release).
 
-| Channel | Source              | Workflow                        | Version                          | Tag          |
-| ------- | ------------------- | ------------------------------- | -------------------------------- | ------------ |
-| Release | A push to `main`    | `.github/workflows/release.yml` | `<version>`                      | `v<version>` |
-| Nightly | A push to `develop` | `.github/workflows/nightly.yml` | `<version>-nightly.<run number>` | `nightly`    |
+| Channel | Source              | Workflow                        | Example of a version     | Tag             |
+| ------- | ------------------- | ------------------------------- | ------------------------ | --------------- |
+| Release | A push to `main`    | `.github/workflows/release.yml` | `2027.01.05-1`           | `v2027.01.05-1` |
+| Nightly | A push to `develop` | `.github/workflows/nightly.yml` | `2027.01.05-0.nightly.7` | `nightly`       |
 
-`src-tauri/Cargo.toml` is the only place that holds `<version>`.
+## Versions
+
+`script/version.ts` selects the version from the current date and the release tags:
+
+| Part   | Release                             | Nightly build                                    |
+| ------ | ----------------------------------- | ------------------------------------------------ |
+| Date   | The date in Japan                   | The date in Japan                                |
+| Number | The next number of the date, from 1 | The number of the last release on the date, or 0 |
+| Suffix | None                                | `nightly` and the number of the workflow run     |
+
+- **Order:** A nightly build is newer than the last release and older than the next release.
+- **Leading zeros:** [Semantic Versioning](https://semver.org) forbids leading zeros, and the updater needs Semantic Versioning. The packages and `latest.json` therefore contain `2027.1.5-1` for the release `2027.01.05-1`.
+- **Display:** The dialogs and the About panel of macOS show the version with the zeros. The function `display_version` in `src-tauri/src/version.rs` adds them.
+- **Development builds:** The version in `src-tauri/Cargo.toml` stays `0.0.0`. Do not change it for a release.
 
 ## Packages
 
@@ -24,7 +37,7 @@ The signed packages for the updater and `latest.json` are an exception: only a r
 
 - The names of nightly packages start with `Tlack-nightly`.
 - The names contain no version, so the download links in the README never change.
-- There is no MSI package, because its version format rejects a prerelease such as `-nightly.1`.
+- There is no MSI package. Windows Installer limits the first number of a version to [255](https://learn.microsoft.com/windows/win32/msi/productversion), and a year is higher.
 - Each package contains the licenses of the dependencies, which `script/third-party-licenses.ts` collects. The script fails if a new dependency has no license text.
 - GitHub stores a signed record of the origin of each package (`actions/attest`).
 
@@ -53,7 +66,7 @@ A release appears with all its files at once, so an installed copy never sees an
 GitHub leaves prereleases out of `releases/latest`. The channels therefore behave as follows:
 
 - A release never offers a nightly build.
-- A nightly build offers the next release, but not a newer nightly build. For this reason, its version must be between two releases. After the release of `<version>`, `script/version` increases the patch number for the next nightly builds.
+- A nightly build offers the next release, but not a newer nightly build. The [order of the versions](#versions) makes this possible.
 
 ## Nightly builds
 

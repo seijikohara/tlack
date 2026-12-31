@@ -21,35 +21,39 @@ concurrency:
   group: nightly-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # renovate: datasource=npm depName=bun
+  BUN_VERSION: 1.4.5
+
 defaults:
   run:
     shell: bash
 
 jobs:
   version:
-    name: Choose the version
+    name: Select the version
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      semver: ${{ steps.version.outputs.semver }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A nightly build must be older than the next release and newer than the last one, because
-      # the updater offers a release only when its version is higher.
-      - name: Derive the nightly version from Cargo.toml and the release tags
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Select the version
         id: version
-        run: |
-          version="$(script/version --nightly "${GITHUB_RUN_NUMBER}")"
-          echo "version=${version}" | tee -a "${GITHUB_OUTPUT}"
+        run: bun script/version.ts nightly "${GITHUB_RUN_NUMBER}" | tee -a "${GITHUB_OUTPUT}"
 
   build:
     name: Build
     needs: version
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ needs.version.outputs.version }}
+      version: ${{ needs.version.outputs.semver }}
       name: Tlack-nightly
       # Without packages for the updater, the build needs no signing key.
       updater: false
@@ -82,14 +86,15 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           cat > notes.md <<NOTES
-          This build contains commit ${GITHUB_SHA} of the \`develop\` branch.
-          The next commit on \`develop\` replaces the build.
-          Nobody tested the build by hand.
+          - Version: \`${VERSION}\`
+          - Commit: ${GITHUB_SHA} of the \`develop\` branch
+          - The next commit on \`develop\` replaces the build.
+          - Nobody tested the build by hand.
 
           For the installation steps, read the
           [README](${GITHUB_SERVER_URL}/${GH_REPO}#install).
           NOTES
-          title="Tlack ${VERSION}"
+          title="Nightly ${VERSION%%-*}"
 
           if gh release view nightly > /dev/null 2>&1; then
             gh release upload nightly packages/* --clobber

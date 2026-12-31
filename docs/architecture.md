@@ -56,6 +56,7 @@ Everything else runs in Rust without IPC:
 | `zoom.rs`, `settings.rs` | Zoom range and steps, settings persisted in `settings.json`                   |
 | `user_agent.rs`          | Safari user agent for WebKit                                                  |
 | `updater.rs`             | Update checks and installation                                                |
+| `version.rs`             | The version in the form of the release tags                                   |
 | `error.rs`               | Error type, serialized as a message for commands                              |
 
 ### TypeScript (`src/`)
@@ -138,5 +139,5 @@ WebDriver does not support macOS, so a person verifies these items on macOS befo
 11. Command-R reloads; Command-[ and Command-] navigate the history.
 12. Command-W hides the window; clicking the Dock icon shows it again. Launching Tlack again shows the existing window.
 13. Dropping a file on a conversation uploads it.
-14. **Tlack > Check for Updates…** reports the latest version in a sheet on the main window, also after **Window > Close Window**.
+14. **Tlack > Check for Updates…** reports the latest version in a sheet on the main window, also after **Window > Close Window**. A build without the version of a published build offers the last release instead.
 15. **Tlack > Start at Login** adds Tlack to the login items of System Settings, and Tlack starts at the next login. After you remove Tlack there and return to the window, the command has no check mark.

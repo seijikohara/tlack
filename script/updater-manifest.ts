@@ -7,6 +7,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import configuration from "../src-tauri/tauri.conf.json";
+import { toSemver } from "./version.ts";
 
 const SIGNATURE_EXTENSION = ".sig";
 
@@ -69,7 +70,12 @@ export function createManifest(options: ManifestOptions): Manifest {
       platforms[target] = { signature, url: `${options.baseUrl}/${file}` };
     }
   }
-  return { version: options.version, pub_date: options.date.toISOString(), platforms };
+  return {
+    // Installed copies reject a manifest whose version has leading zeros.
+    version: toSemver(options.version),
+    pub_date: options.date.toISOString(),
+    platforms,
+  };
 }
 
 /** Reads the .sig files in `directory`. The keys are the names of the signed packages. */
