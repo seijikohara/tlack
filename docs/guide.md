@@ -58,6 +58,9 @@ On macOS and Linux, Tlack can open the links in its window.
 
 - **Default:** The installation and the updates of Tlack do not change the app for the links. Only the command in the menu changes the app.
 - **Check mark:** A check mark next to the command shows that Tlack opens the links.
+- **Link to the current page:** If the window already shows the page of the link, Tlack only brings the window to the front.
+- **Link to another page:** Tlack loads the page of the link. The load ends an unfinished upload and an unfinished recording.
+- **Unfinished text:** Tlack does not save the text that you write. After a load, the text remains only if Slack saved the text.
 - **Windows:** Tlack has no command for the links, because Tlack [cannot return the links](../README.md#limits) to the Slack app.
 
 ### Make Tlack the default app
@@ -67,12 +70,16 @@ On macOS and Linux, Tlack can open the links in its window.
 | macOS  | Select **Tlack** > **Open Slack Links in Tlack**. |
 | Linux  | Select **File** > **Open Slack Links in Tlack**.  |
 
+If you move the AppImage on Linux, start Tlack once from the new place. Tlack then corrects the registration for the links.
+
 ### Return the links to the Slack app
 
 | System | Action                                                  | App that opens the links afterwards             |
 | ------ | ------------------------------------------------------- | ----------------------------------------------- |
 | macOS  | Select **Tlack** > **Open Slack Links in Tlack** again. | The Slack app, which must be installed          |
 | Linux  | Select **File** > **Open Slack Links in Tlack** again.  | Another installed app, which the system selects |
+
+On Linux, the file `~/.local/share/applications/tlack-handler.desktop` remains after you return the links. The file has no effect on the links.
 
 > [!IMPORTANT]
 > Return the links before you remove Tlack. Without Tlack, you cannot use the command.
@@ -94,6 +101,7 @@ The form of a link selects the page:
 | All other links, such as `slack://open`         | The current page of the window |
 
 - **Identifiers:** A link must contain the identifiers of Slack, such as `T0123ABCD`. Slack does not support names in links.
+- **Unverified forms:** Nobody has verified the forms `user`, `file`, and `app` with the real Slack.
 - **Sign-in links:** Tlack does not sign you in with a link. Enter your workspace in the window instead.
 
 ## Read the notifications

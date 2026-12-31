@@ -159,17 +159,22 @@ flowchart TD
     single["The single-instance plugin sends the argument to a running Tlack"]
     receive["deep_link.rs receives the link"]
     check{"Does client_url_for_link in slack.rs accept the link?"}
+    current{"Does the main window already show the page?"}
     load["The main window loads the page"]
     show["Tlack only shows the main window"]
     mac --> receive
     linux --> single --> receive
     linux -- "Tlack does not run" --> receive
     receive --> check
-    check -- Yes --> load
+    check -- Yes --> current
     check -- No --> show
+    current -- Yes --> show
+    current -- No --> load
 ```
 
 - **Accepted links:** `client_url_for_link` accepts only the documented forms, and identifiers of uppercase letters and digits. The function builds the page URL from the identifiers and checks that the URL is a page of the web client.
+- **Current page:** If the main window already shows the page of a link, Tlack does not load the page again. A load ends unfinished uploads and recordings.
+- **Unverified forms:** Nobody has verified with the real Slack that the forms `user`, `file`, and `app` open the correct page.
 - **Start:** macOS can send a link before the setup creates the main window. `StartupPage` keeps the page until the window exists.
 - **Log:** The log never contains a link, because a link that signs in contains a token.
 - **Links in the Slack page:** `navigation.rs` denies `slack://` navigations of the page itself.
@@ -188,6 +193,8 @@ flowchart TD
 - **Source of the fact about the rank:** A measurement on macOS 26.7.5 shows the behavior. Apple documents the rank for file types only.
 - **Missing Slack app on macOS:** Tlack returns the links only to the official Slack app. If macOS cannot find the Slack app, Tlack shows an error and keeps the links.
 - **Check mark:** The system keeps the setting, so Tlack never stores the setting. Tlack reads the setting at the start, after a click on the menu item, and on macOS also when the main window gets the focus.
+- **Start on Linux:** Tlack updates the registration at the start, but only if the user selected Tlack before. After the user moves the AppImage, one start therefore corrects the path in the desktop entry.
+- **Release on Linux:** The file `~/.local/share/applications/tlack-handler.desktop` remains without the scheme, and has no effect on the links.
 - **Reason for no support on Windows:** The registry holds one command for each scheme and user. Tlack would overwrite the command of the Slack app.
 
 > [!IMPORTANT]
@@ -292,4 +299,6 @@ Open a link with `open 'slack://channel?team=<team>&id=<channel>'` in a terminal
 | Select **Tlack** > **Open Slack Links in Tlack**.                          | The command has a check mark.                                                |
 | Open the link while Tlack runs, and again after you quit Tlack.            | Tlack shows the channel both times.                                          |
 | Open links with the forms `user`, `file`, and `app`.                       | Tlack shows the direct message, the file, and the conversation with the app. |
+| Start an upload, and open a link to the current page.                      | The window comes to the front, and the upload continues.                     |
+| Open a link to another page.                                               | The window loads the page of the link.                                       |
 | Select the command again, and open the link.                               | The command has no check mark, and the official Slack app opens the link.    |

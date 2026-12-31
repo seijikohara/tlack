@@ -154,6 +154,7 @@ The [user guide](docs/guide.md) explains the notifications, the updates, all key
 - **Huddles:** Slack supports huddles only in Chrome and Firefox, not in the browser engines of macOS and Linux that Tlack uses.
 - **Managed devices:** An organization can require a managed device for the sign-in. The rule can block Tlack while Safari works. The user guide explains [the reason and the solution](docs/guide.md#the-sign-in-fails-with-error-53003).
 - **Slack links on Windows:** Tlack does not open `slack://` links on Windows, because Tlack cannot return the links to the Slack app afterwards.
+- **Links to users, files, and apps:** Nobody has verified with the real Slack that the `slack://` links with the forms `user`, `file`, and `app` open the correct page.
 - **Title bar on Windows and Linux:** The window has the standard title bar above the top bar of Slack, because Tlack combines the two bars only on macOS.
 - **Unread count on Windows:** The icon in the taskbar shows no number, because the framework of Tlack supports the number only on macOS and Linux.
 - **Changes by Slack:** Slack can change its web client at any time. After a change of the top bar on macOS, you cannot move the window by the top bar until you update Tlack.
