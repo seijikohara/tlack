@@ -61,6 +61,7 @@ On macOS and Linux, Tlack can open the links in its window.
 - **Link to the current page:** If the window already shows the page of the link, Tlack only brings the window to the front.
 - **Link to another page:** Tlack loads the page of the link. The load ends an unfinished upload and an unfinished recording.
 - **Unfinished text:** Tlack does not save the text that you write. After a load, the text remains only if Slack saved the text.
+- **Closed window on Linux:** If you close the main window while a pop-up window is open, a link opens the main window again.
 - **Windows:** Tlack has no command for the links, because Tlack [cannot return the links](../README.md#limits) to the Slack app.
 
 ### Make Tlack the default app

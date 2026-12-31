@@ -176,6 +176,7 @@ flowchart TD
 - **Current page:** If the main window already shows the page of a link, Tlack does not load the page again. A load ends unfinished uploads and recordings.
 - **Unverified forms:** Nobody has verified with the real Slack that the forms `user`, `file`, and `app` open the correct page.
 - **Start:** macOS can send a link before the setup creates the main window. `StartupPage` keeps the page until the window exists.
+- **Closed main window:** On Linux, a pop-up window keeps Tlack running after the user closes the main window. A link then creates the main window again.
 - **Log:** The log never contains a link, because a link that signs in contains a token.
 - **Links in the Slack page:** `navigation.rs` denies `slack://` navigations of the page itself.
 
@@ -192,7 +193,8 @@ flowchart TD
 - **Rank on macOS:** A declaration with the rank `Alternate` does not outrank a declaration without a rank, such as the declaration of the official Slack app. The installation or an update of Tlack therefore does not change the default application.
 - **Source of the fact about the rank:** A measurement on macOS 26.7.5 shows the behavior. Apple documents the rank for file types only.
 - **Missing Slack app on macOS:** Tlack returns the links only to the official Slack app. If macOS cannot find the Slack app, Tlack shows an error and keeps the links.
-- **Check mark:** The system keeps the setting, so Tlack never stores the setting. Tlack reads the setting at the start, after a click on the menu item, and on macOS also when the main window gets the focus.
+- **Check mark:** The system keeps the setting, so Tlack never stores the setting. Tlack reads the setting at the start, after a click on the menu item, and when the main window gets the focus.
+- **Threads on Linux:** Each access to the setting starts `xdg-mime`, which would block the main thread. The accesses run one at a time on another thread.
 - **Start on Linux:** Tlack updates the registration at the start, but only if the user selected Tlack before. After the user moves the AppImage, one start therefore corrects the path in the desktop entry.
 - **Release on Linux:** The file `~/.local/share/applications/tlack-handler.desktop` remains without the scheme, and has no effect on the links.
 - **Reason for no support on Windows:** The registry holds one command for each scheme and user. Tlack would overwrite the command of the Slack app.
