@@ -22,27 +22,60 @@ jobs:
   typescript:
     name: TypeScript
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - run: "true"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun run fmt:check
+      - run: bun run check
+      - run: bun test --coverage
+      - run: bun run build
+      - run: bun audit
 
   rust:
     name: Rust (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-22.04]
+        os: [macos-26, ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 1
+    timeout-minutes: 30
     steps:
-      # Temporary: GitHub cancels one job of the matrix after the timeout.
-      - if: matrix.os == 'ubuntu-22.04'
-        run: sleep 150
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # build.rs embeds dist/tlack-inject.js, so the bundle must exist before cargo runs.
+      - run: bun run build
+      - name: Check the format
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: cargo fmt --all --check
+      - name: Lint
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        working-directory: src-tauri
+        run: cargo test --locked
 
   cargo-deny:
     name: cargo-deny
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - run: "true"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: src-tauri/Cargo.toml
 
   # GitHub skips a job if a job in `needs` did not succeed. The skip covers a job that never got a
   # runner, for which `needs.*.result` shows neither a failure nor a cancellation.
