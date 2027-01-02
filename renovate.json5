@@ -49,7 +49,9 @@
       depNameTemplate: "rust",
       datasourceTemplate: "rust-version",
       versioningTemplate: "loose",
-      extractVersionTemplate: "^(?<version>\\d+\\.\\d+)",
+      // The list of Rust versions contains beta versions, such as 1.102.0-beta.3. Match the
+      // complete number of a stable version, because the minor version alone hides the suffix.
+      extractVersionTemplate: "^(?<version>\\d+\\.\\d+)\\.\\d+$",
     },
   ],
 }
