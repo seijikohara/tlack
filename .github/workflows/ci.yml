@@ -77,14 +77,27 @@ jobs:
         with:
           manifest-path: src-tauri/Cargo.toml
 
-  # The rulesets require only this check, so a new job needs no change of the settings.
+  # GitHub skips a job if a job in `needs` did not succeed. The skip covers a job that never got a
+  # runner, for which `needs.*.result` shows neither a failure nor a cancellation.
+  complete:
+    name: All jobs succeeded
+    needs: [typescript, rust, cargo-deny]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "All jobs succeeded"
+
+  # The rulesets require only this check, so a new job needs no change of the settings. A ruleset
+  # accepts a skipped check, so the check always runs, and fails if GitHub skipped the job above.
   result:
     name: CI
-    needs: [typescript, rust, cargo-deny]
+    needs: complete
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Fail if a job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      - name: Fail unless all jobs succeeded
+        if: needs.complete.result != 'success'
+        run: |
+          echo "::error::A job failed, was cancelled, or got no runner. To run the job again: gh run rerun ${GITHUB_RUN_ID} --failed"
+          exit 1

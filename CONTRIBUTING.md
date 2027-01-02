@@ -36,8 +36,9 @@ cd src-tauri
 cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
 ```
 
-The tests cannot start the real app, because WebDriver does not support macOS.
-For a change that affects the window or the Slack page, follow the [manual verification](docs/architecture.md#manual-verification).
+- **Real app:** The tests cannot start the real app, because WebDriver does not support macOS. For a change that affects the window or the Slack page, follow the [manual verification](docs/architecture.md#manual-verification).
+- **Check `CI`:** The check succeeds only if all jobs of the CI workflow succeed.
+- **No runner:** GitHub sometimes cancels a macOS job, because no runner is available. The check `CI` then fails. To run the job again, use `gh run rerun <run ID> --failed`.
 
 ## Source code
 
